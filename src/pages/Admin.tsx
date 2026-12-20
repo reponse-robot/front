@@ -314,6 +314,7 @@ export function Admin() {
   const [caktoSearch, setCaktoSearch] = useState('')
   const [caktoPage, setCaktoPage] = useState(0)
   const [caktoDetail, setCaktoDetail] = useState<CaktoEvent | null>(null)
+  const [deletingCaktoEvent, setDeletingCaktoEvent] = useState<CaktoEvent | null>(null)
   const [mappingForm, setMappingForm] = useState<CaktoMappingForm>({ ...EMPTY_MAPPING_FORM })
   const [mappingError, setMappingError] = useState('')
   const [deletingMapping, setDeletingMapping] = useState<CaktoMapping | null>(null)
@@ -465,6 +466,7 @@ export function Admin() {
     mutationFn: (id: string) => api.cakto.deleteEvent(id),
     onSuccess: () => {
       toast.success('Evento Cakto excluído.')
+      setDeletingCaktoEvent(null)
       setCaktoDetail(null)
       void queryClient.invalidateQueries({ queryKey: ['cakto'] })
     },
@@ -1433,6 +1435,8 @@ export function Admin() {
                   Tentar novamente
                 </Button>
               </div>
+            ) : caktoMappingsQuery.isLoading ? (
+              <p className="px-4 py-4 text-xs text-ink-500">Carregando mapeamentos…</p>
             ) : caktoMappings.length === 0 ? (
               <p className="px-4 py-4 text-xs text-ink-500">
                 Nenhum mapeamento cadastrado. Eventos de compra chegam como Falha (unmapped-product) até existir um
@@ -1604,7 +1608,7 @@ export function Admin() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => deleteCaktoEvent.mutate(event.caktoEventId)}
+                        onClick={() => setDeletingCaktoEvent(event)}
                         disabled={deleteCaktoEvent.isPending}
                         aria-label={`Excluir evento ${event.orderId ?? event.caktoEventId}`}
                       >
@@ -2363,6 +2367,37 @@ export function Admin() {
         <p className="text-sm text-ink-600">
           Se houver usuários neste plano, ele não será apagado: ficará <strong className="text-ink-800">inativo</strong>{' '}
           para preservar o acesso de quem já está nele. Para excluir de verdade, mova os usuários para outro plano antes.
+        </p>
+      </Modal>
+
+      <Modal
+        open={Boolean(deletingCaktoEvent)}
+        onClose={() => setDeletingCaktoEvent(null)}
+        title="Excluir evento Cakto"
+        description={
+          deletingCaktoEvent
+            ? `${deletingCaktoEvent.event} · ${deletingCaktoEvent.orderId ?? deletingCaktoEvent.caktoEventId}`
+            : undefined
+        }
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDeletingCaktoEvent(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => deletingCaktoEvent && deleteCaktoEvent.mutate(deletingCaktoEvent.caktoEventId)}
+              disabled={deleteCaktoEvent.isPending}
+            >
+              {deleteCaktoEvent.isPending ? 'Excluindo…' : 'Excluir evento'}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-600">
+          Remove apenas o log do evento em <strong className="text-ink-800">tb_caktoEvents</strong>. Uma nova entrega
+          do mesmo evento/pedido pela Cakto volta a ser registrada; eventos já processados não têm o efeito no plano
+          desfeito.
         </p>
       </Modal>
 

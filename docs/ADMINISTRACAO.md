@@ -120,7 +120,8 @@ Arquivo `src/pages/Admin.tsx`, aba **Fila e webhooks** (`api.cakto.*`).
   `GET /payments/cakto/mappings` (`criador`, `pro`, `agencia`; nunca `Free`). Botão adicionar/salvar
   alterações e cancelar edição.
 - Lista: badge do tipo, ID, plano, status ativo/inativo, rótulo, `Switch` ativo/inativo, editar e
-  excluir (modal de confirmação).
+  excluir (modal de confirmação). Durante `isLoading` mostra “Carregando mapeamentos…” antes do
+  estado vazio “Nenhum mapeamento cadastrado”.
 - Texto explica que o plano concedido vem sempre do mapeamento local — nunca do nome/valor pago —
   que a oferta tem prioridade sobre o produto e que, sem mapeamento ativo, o evento fica como
   **Falha (unmapped-product)** para revisão; após mapear, use **Reprocessar**.
@@ -134,8 +135,8 @@ Arquivo `src/pages/Admin.tsx`, aba **Fila e webhooks** (`api.cakto.*`).
   valor, plano (ou `—`), tentativas, motivo/erro (`lastError`) e data/hora de recebimento.
 - Ações: **Ver payload** (abre modal com o payload sanitizado via `GET /events/:id`; aviso de que
   não contém segredo/documento/telefone/endereço/cartão), **Reprocessar** (somente
-  `FAILED`/`RECEIVED`; chama `POST /events/:id/retry`, idempotente) e **Excluir**
-  (`DELETE /events/:id`). Botão **Atualizar**.
+  `FAILED`/`RECEIVED`; chama `POST /events/:id/retry`, idempotente) e **Excluir** (abre modal de
+  confirmação antes de chamar `DELETE /events/:id`). Botão **Atualizar**.
 - Erros de carregamento mostram mensagem + **Tentar novamente**; lista vazia diferencia filtros
   ativos.
 
