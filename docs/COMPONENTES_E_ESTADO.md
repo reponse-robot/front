@@ -71,8 +71,9 @@ Não há estado global adicional (Redux ou Context). Dados do usuário logado s�
 
 ### `AuthLayout`
 
-- Duas colunas: painel de marca com `.brand-gradient`, logo, slogan “Comentou, chegou na DM.” e
-  bullets de valor; à direita o formulário em cartão.
+- Duas colunas: painel de marca com `.brand-gradient`, headline, ilustração original
+  `/login-robot.webp` (robô fofo respondendo comentários/DMs nas cores da marca, fundo
+  transparente), bullets de valor e rodapé; à direita o formulário em cartão.
 - Inclui `PrivacySeal` compacto.
 
 ### Primitivas (`ui.tsx`)

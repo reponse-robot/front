@@ -119,6 +119,7 @@ public/icon-192.png         ícone PWA 192×192
 public/icon-512.png         ícone PWA 512×512 (maskable)
 public/apple-touch-icon.png ícone 180×180
 public/og-image.png         imagem Open Graph 1200×630 com slogan
+public/login-robot.webp     robô mascote original do Comentou (cutout transparente) usado no painel de marca do AuthLayout
 public/site.webmanifest     nome, tema #d91a70 e descrição
 public/sw.js                service worker (cache do app shell, cache 'comentou-shell-v1')
 index.html                  title, meta description, theme-color, Open Graph/Twitter

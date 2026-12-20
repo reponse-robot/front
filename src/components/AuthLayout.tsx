@@ -44,7 +44,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         </div>
       </div>
 
-      <div className="brand-gradient relative hidden overflow-hidden p-10 text-white lg:flex lg:flex-col lg:justify-between">
+      <div className="brand-gradient relative hidden overflow-hidden p-10 text-white lg:flex lg:flex-col">
         <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
         <div className="absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-orange-300/20 blur-3xl" />
 
@@ -61,10 +61,19 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           </p>
         </div>
 
-        <div className="relative mt-10 space-y-3">
+        <div className="relative my-4 flex min-h-0 flex-1 items-center justify-center">
+          <img
+            src="/login-robot.webp"
+            alt="Robô do Comentou respondendo comentários e enviando DMs"
+            className="h-full max-h-[330px] w-full select-none object-contain drop-shadow-[0_22px_38px_rgba(30,10,50,0.35)]"
+            draggable={false}
+          />
+        </div>
+
+        <div className="relative space-y-3">
           {highlights.map((item) => (
             <div key={item.title} className="flex items-start gap-3 rounded-xl bg-white/12 p-3 backdrop-blur">
-              <item.icon size={18} className="mt-0.5 text-orange-200" />
+              <item.icon size={18} className="mt-0.5 shrink-0 text-orange-200" />
               <div>
                 <p className="text-sm font-medium">{item.title}</p>
                 <p className="text-xs text-white/75">{item.text}</p>
@@ -73,7 +82,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           ))}
         </div>
 
-        <div className="relative mt-10 flex items-center gap-3 text-xs text-white/65">
+        <div className="relative mt-6 flex items-center gap-3 text-xs text-white/65">
           <span className="h-px flex-1 bg-white/25" />
           <CheckCircle2 size={14} /> APIs oficiais · LGPD por padrão
           <span className="h-px flex-1 bg-white/25" />
