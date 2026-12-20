@@ -13,7 +13,7 @@ banco, webhooks e fila) está em `API/docs/ADMINISTRACAO.md`.
 | `/privacidade` | público (com resumo opcional logado) | política de privacidade em linguagem simples |
 | `/` | autenticado | Painel (resumo, cota, KPIs, onboarding, analytics e atividade recente) |
 | `/automacoes` | recurso `automations` | CRUD de automações (`?nova=1` abre o modal) |
-| `/contas` | recurso `socialAccounts` | contas conectadas Instagram/Facebook, health check, TikTok beta |
+| `/contas` | recurso `socialAccounts` | OAuth oficial da Meta (botão principal + modal de seleção via `?oauth=`), conexão manual (avançado), health check, TikTok beta |
 | `/links` | recurso `shortLinks` | links curtos, estatísticas, cliques |
 | `/atividade` | autenticado | histórico de interações com filtros, paginação e exportação CSV da página |
 | `/loja` | recurso `store` | loja de serviços, produtos, pedidos e planos |
@@ -148,8 +148,10 @@ antes de decidir analytics/upsell.
 - `api.exports.capabilities/all`
 - `api.webhooks.events()`
 - `api.queue.stats/run`
-- `api.socialAccounts.*`, `api.automations.*`, `api.links.*`, `api.activity.*`,
-  `api.dashboard.*`, `api.notifications.*`, `api.orders.*`
+- `api.socialAccounts.list/create/update/healthCheck/remove`, `api.socialAccounts.oauthStatus()`,
+  `oauthStart()`, `oauthSession(id)`, `oauthComplete(id, keys)`, `oauthCancel(id)`
+- `api.automations.*`, `api.links.*`, `api.activity.*`, `api.dashboard.*`,
+  `api.notifications.*`, `api.orders.*`
 
 ## 6. Tipos
 
@@ -158,7 +160,10 @@ antes de decidir analytics/upsell.
 `exportData`), `PlanResources`, `PlanResourceLabels`, `Plan.resources/monthlyQuota/maxSocialAccounts`,
 `PlanAccess` (`billingPlan`, `isAdmin`, `expired`, cota, contas, `labels`), `AdminUser`,
 `ExportCapabilities.resources/formats`, `PrivacySummary` (`user`, `counts`, `stored`,
-`notStored`), `QueueStats`, `QueueRunResult`, `WeeklySummary`.
+`notStored`), `QueueStats`, `QueueRunResult`, `WeeklySummary`, `OAuthStatus`,
+`OAuthCandidate` (`id`/chave, `alreadyConnected`, `existingAccountId`, `available`),
+`OAuthSession` (`candidates`, `expiresAt`, `limit`, `currentCount`, `availableSlots`),
+`OAuthCompleteResult` (`connected`, `updated`, `skipped`).
 
 ## 7. Verificação
 
@@ -175,4 +180,8 @@ antes de decidir analytics/upsell.
 - Usuário `type=admin` não paga e acessa todos os recursos, salvo exportação sem recurso.
 - Assinatura vencida: extras bloqueados, Free continua acessível.
 - Aba **Fila e webhooks** exibe contadores coerentes com `GET /queue/stats` e processa lote.
+- OAuth da Meta: com `enabled: false` em `GET /oauth/status` o botão principal fica desabilitado
+  e o aviso indica a conexão manual; com a API configurada, o fluxo `/contas?oauth=<id>`
+  seleciona contas até o limite, mostra badges “Já conectada”/“Indisponível”, trata
+  `?oauth=empty`/`?oauth=error` com toast e limpa a query; cancelar remove a sessão.
 - `tsc` e build sem erros.

@@ -34,8 +34,11 @@ ou aponte para `http://localhost:2222` — o proxy do Vite encaminha `/api` para
 - **Automações** (`/automacoes`): regras por conta social, gatilho por palavra-chave ou qualquer
   comentário, canal (resposta pública, DM ou ambos), templates com spintax, link rastreável,
   cooldown e ativação.
-- **Contas conectadas** (`/contas`): Instagram e Facebook com tokens criptografados na API
-  (AES-256-GCM), health check, status de webhook; TikTok como beta no roadmap.
+- **Contas conectadas** (`/contas`): conexão automática oficial da Meta (**“Conectar com
+  Instagram/Facebook”** → OAuth com seleção de Páginas e Instagram Professional), conexão manual
+  como opção secundária “Conexão manual (avançado)”, tokens criptografados na API (AES-256-GCM),
+  health check, status de webhook; TikTok como beta no roadmap. Sem OAuth configurado na API, o
+  botão automático fica indisponível e a conexão manual continua funcionando.
 - **Links curtos** (`/links`): criação de slugs, cópia da URL, estatísticas de cliques e
   visitantes únicos.
 - **Atividade** (`/atividade`): histórico filtrável e paginado com detalhes de cada interação;

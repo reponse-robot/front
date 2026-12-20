@@ -16,7 +16,7 @@ diretamente.
 | `/privacidade` | `Privacy` | público | página LGPD; se logado, permite baixar dados e ver resumo |
 | `/` | `Dashboard` | `RequireAuth` | resumo, cota, KPIs, onboarding, analytics (recurso `analytics`) e atividade recente |
 | `/automacoes` | `Automations` | `RequirePlanResource('automations')` | CRUD de automações; `?nova=1` abre o modal de criação |
-| `/contas` | `Accounts` | `RequirePlanResource('socialAccounts')` | contas conectadas, health check, TikTok beta |
+| `/contas` | `Accounts` | `RequirePlanResource('socialAccounts')` | contas conectadas, OAuth oficial da Meta (`?oauth=<sessionId>`, `?oauth=error`, `?oauth=empty`), health check, TikTok beta |
 | `/links` | `Links` | `RequirePlanResource('shortLinks')` | links curtos, estatísticas e cliques |
 | `/atividade` | `Activity` | `RequireAuth` | histórico com filtros/paginação; exportação CSV da página exige `exportData` |
 | `/loja` | `Store` | `RequirePlanResource('store')` | serviços da loja, pedidos e planos |
@@ -105,12 +105,46 @@ Outros elementos do shell:
 
 ### Accounts (`/contas`)
 
+- **Conexão automática (principal)**: botão **“Conectar com Instagram/Facebook”** chama
+  `POST /social-accounts/oauth/start` e redireciona `window.location.href = url` para o diálogo
+  oficial da Meta. Fica desabilitado quando `atLimit`, durante o carregamento/redirecionamento
+  ou quando `GET /social-accounts/oauth/status` não confirma `enabled: true` (fail-closed). Erro
+  ao iniciar vira toast.
+- **OAuth indisponível**: se `oauth/status` retornar `enabled: false` (ex.: API sem
+  `META_APP_ID`/`META_APP_SECRET`), o botão principal fica desabilitado e a página mostra um
+  aviso discreto orientando usar a **“Conexão manual (avançado)”**, que continua funcionando.
+- **Retorno do callback** (`/contas?oauth=...`):
+  - `?oauth=<sessionId>`: busca `GET /social-accounts/oauth/session/:id` e abre o modal de
+    seleção **“Conectar contas com a Meta”** (lista com ícone Instagram/Facebook, nome,
+    `@username`, página vinculada e badges “Já conectada”/“Indisponível”). Caixas de seleção
+    vêm marcadas por padrão para todas as contas disponíveis até as vagas do plano
+    (`availableSlots`; contas já conectadas podem ser marcadas para reconexão sem consumir
+    vaga). O topo mostra `Plano atual: X de Y conta(s) · pode conectar mais N` ou
+    `Admin sem limite` e a contagem de selecionadas; contas novas além do limite ficam
+    desabilitadas e contas de outro usuário aparecem como “Indisponível”. O botão
+    **“Conectar selecionadas (N)”** chama `POST .../oauth/session/:id/complete { keys }`, mostra
+    toasts de conectadas/reconectadas/ignoradas, limpa a query e invalida
+    `['social-accounts']`, `['dashboard']` e `['plan']`. **Cancelar** (ou fechar o modal) chama
+    `DELETE .../oauth/session/:id` e limpa a query. Erros `404`/`410` fecham o modal com aviso;
+    `403 ACCOUNT_LIMIT_REACHED`/`409` mantêm o modal aberto (a sessão é restaurada pela API)
+    para ajustar a seleção.
+  - `?oauth=empty`: toast avisando que nenhuma conta do Instagram Professional/Página foi
+    encontrada e limpeza da URL.
+  - `?oauth=error&reason=...`: toast amigável conforme o motivo (`access_denied`,
+    `invalid_state`, `missing_code`, `config`, `meta_error`, `server_error`) e limpeza da URL.
+  A query é removida com `replace` (sem criar histórico) e os avisos são disparados uma única
+  vez (guard por ref, seguro no StrictMode).
+- **Conexão manual (avançado)**: botão secundário discreto (ícone `KeyRound`) que abre o modal
+  manual existente de criação/edição; também disponível no estado vazio e no aviso de OAuth
+  indisponível. O modal de criação tem título “Conexão manual (avançado)” e texto orientando
+  preferir a conexão automática.
 - Cards por conta: plataforma (Instagram/Facebook/TikTok), @usuário, status de saúde, último
   webhook, ativação e ações (health check, editar, remover).
-- Modal de conexão/edição: plataforma, `externalId`, usuário, token (nota AES-256-GCM),
-  refresh token, expiração, `metadata` (`instagramBusinessId`) e ativo.
+- Modal manual: plataforma, `externalId`, usuário, token (nota AES-256-GCM), refresh token,
+  expiração, `metadata` (`instagramBusinessId`) e ativo.
 - TikTok em beta: aviso de roadmap e bloqueio conforme recurso `tiktokBeta`.
-- Limite de contas exibido a partir de `access.maxSocialAccounts`.
+- Limite de contas exibido a partir de `access.maxSocialAccounts`; quando atingido, o aviso
+  lembra que contas já conectadas ainda podem ser reconectadas pelo OAuth.
 
 ### Links (`/links`)
 

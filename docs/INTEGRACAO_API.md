@@ -51,7 +51,7 @@ logout e navega para `/login` — sessão expirada/bloqueada não deixa telas qu
 | --- | --- |
 | `api.auth` | `register`, `login`, `verifyEmail`, `resendVerification`, `forgotPassword`, `resetPassword` |
 | `api.users` | `me`, `updateMe`, `updatePassword`, `updatePreferences`, `privacy`, `myData`, `deleteMe`, `list`, `create`, `update`, `setStatus`, `setPassword`, `setPlan` |
-| `api.socialAccounts` | `list`, `create`, `update`, `healthCheck`, `remove` |
+| `api.socialAccounts` | `list`, `create`, `update`, `healthCheck`, `remove`, `oauthStatus`, `oauthStart`, `oauthSession(id)`, `oauthComplete(id, keys)`, `oauthCancel(id)` |
 | `api.automations` | `list`, `create`, `update`, `toggle`, `remove` |
 | `api.links` | `list`, `create`, `update`, `remove`, `clicks` |
 | `api.activity` | `list(filters)` |
@@ -66,7 +66,25 @@ logout e navega para `/login` — sessão expirada/bloqueada não deixa telas qu
 
 As respostas seguem os tipos de `src/types.ts` (`PlanAccess`, `PrivacySummary`, `QueueStats`,
 `WeeklySummary`, `ExportCapabilities`, `SocialAccount`, `AutomationRule`, `ShortLink`,
-`InteractionLog`, `Product`, `Order`, `WebhookEvent`, `AdminUser` etc.).
+`InteractionLog`, `Product`, `Order`, `WebhookEvent`, `AdminUser`, `OAuthStatus`,
+`OAuthCandidate`, `OAuthSession`, `OAuthCompleteResult` etc.).
+
+### OAuth da Meta no cliente
+
+- `oauthStatus()` → `GET /social-accounts/oauth/status` (`{ enabled, hasConfigId, missing? }`);
+  a página `/contas` só habilita o botão principal quando `enabled === true`.
+- `oauthStart()` → `POST /social-accounts/oauth/start` (`{ url }`); o front redireciona
+  `window.location.href = url` para o diálogo da Meta (não abre popup).
+- `oauthSession(id)` → `GET /social-accounts/oauth/session/:id`; candidatos sem tokens, com
+  `alreadyConnected`, `existingAccountId`, `available` e informações de limite (`limit`,
+  `currentCount`, `availableSlots`).
+- `oauthComplete(id, keys)` → `POST .../oauth/session/:id/complete` com `{ keys }` (chaves
+  `candidate.id`, ex. `INSTAGRAM:1784…`); retorna `{ connected, updated, skipped }` de contas
+  públicas.
+- `oauthCancel(id)` → `DELETE .../oauth/session/:id`; chamado ao fechar/cancelar o modal.
+- Retornos do callback tratados pela página: `/contas?oauth=<sessionId>`,
+  `/contas?oauth=empty` e `/contas?oauth=error&reason=<motivo>`; a query é sempre limpa com
+  `setSearchParams(..., { replace: true })`.
 
 ## 5. Dados no servidor (React Query)
 
@@ -86,6 +104,7 @@ Convenções de chaves usadas pelas páginas:
 | `['users', 'privacy']`, `['notifications', 'weekly-summary']` | Configurações/Privacidade |
 | `['queue', 'stats']`, `['webhooks', 'events']` | Admin → Fila e webhooks |
 | `['export', 'capabilities']` | Exportar |
+| `['oauth-status']`, `['oauth-session', sessionId]` | Accounts (OAuth da Meta; `oauth-status` com cache de 5 min, sessão sem cache) |
 
 Mutations invalidam as chaves relacionadas via `queryClient.invalidateQueries` após sucesso.
 Erros de mutation viram `toast.error(error.message)` (sonner) ou mensagem inline no formulário.

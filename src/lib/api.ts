@@ -10,6 +10,9 @@ import type {
   ExportBundle,
   ExportCapabilities,
   LinkClicksResponse,
+  OAuthCompleteResult,
+  OAuthSession,
+  OAuthStatus,
   Order,
   OrderStatus,
   Plan,
@@ -241,6 +244,20 @@ export const api = {
       ),
     remove: (id: string) =>
       request<{ id: string; removed: boolean }>(`/social-accounts/${id}`, { method: 'DELETE' }),
+    oauthStatus: () => request<OAuthStatus>('/social-accounts/oauth/status'),
+    oauthStart: () =>
+      request<{ url: string }>('/social-accounts/oauth/start', { method: 'POST' }),
+    oauthSession: (id: string) =>
+      request<OAuthSession>(`/social-accounts/oauth/session/${encodeURIComponent(id)}`),
+    oauthComplete: (id: string, keys: string[]) =>
+      request<OAuthCompleteResult>(`/social-accounts/oauth/session/${encodeURIComponent(id)}/complete`, {
+        method: 'POST',
+        body: JSON.stringify({ keys }),
+      }),
+    oauthCancel: (id: string) =>
+      request<{ id: string; canceled: boolean }>(`/social-accounts/oauth/session/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      }),
   },
 
   automations: {

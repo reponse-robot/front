@@ -181,6 +181,49 @@ export interface SocialAccountInput {
   isActive?: boolean
 }
 
+export type OAuthPlatform = 'INSTAGRAM' | 'FACEBOOK'
+
+/** Disponibilidade do OAuth oficial da Meta no ambiente da API (sem segredos). */
+export interface OAuthStatus {
+  enabled: boolean
+  hasConfigId: boolean
+  missing?: string[]
+}
+
+/** Candidato a conta social descoberto no OAuth (nunca inclui token). */
+export interface OAuthCandidate {
+  /** Chave estável (`platform:externalId`) usada no complete. */
+  id: string
+  platform: OAuthPlatform
+  externalId: string
+  username: string
+  name: string
+  pageId: string | null
+  metadata: Record<string, unknown>
+  alreadyConnected: boolean
+  existingAccountId: string | null
+  /** false quando a conta já está conectada em outro usuário do Comentou. */
+  available: boolean
+}
+
+export interface OAuthSession {
+  id: string
+  provider: 'meta'
+  expiresAt: string
+  candidates: OAuthCandidate[]
+  /** Limite de contas do plano (null = admin sem limite). */
+  limit: number | null
+  currentCount: number
+  /** Vagas livres para contas novas (null = sem limite). */
+  availableSlots: number | null
+}
+
+export interface OAuthCompleteResult {
+  connected: SocialAccount[]
+  updated: SocialAccount[]
+  skipped: Array<{ key: string; reason: string }>
+}
+
 export type TriggerType = 'COMMENT_KEYWORD' | 'COMMENT_ANY' | 'NEW_FOLLOWER'
 export type ActionChannel = 'PUBLIC_REPLY' | 'DIRECT_MESSAGE' | 'BOTH'
 
