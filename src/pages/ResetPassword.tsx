@@ -80,7 +80,14 @@ export function ResetPassword() {
           />
         </Field>
 
-        {error ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
+        {error ? (
+          <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            <p>{error}</p>
+            <Link to="/esqueci-senha" className="mt-1 inline-block text-xs font-medium underline">
+              Pedir um novo link de recuperação
+            </Link>
+          </div>
+        ) : null}
 
         <Button type="submit" className="w-full" disabled={loading}>
           {loading ? 'Salvando…' : 'Redefinir senha'}
