@@ -63,13 +63,19 @@ Regras de UI:
 
 ### Usuários
 
-- “Novo usuário”: nome, e-mail, senha inicial, **tipo** (`Usuário comum`/`Administrador`), plano
-  (planos cadastrados, ou fallback Free/Criador/Pro/Agência) e status. Contas criadas pelo painel
-  já nascem verificadas e ativas.
-- Editar: nome, e-mail, senha opcional, tipo, plano e status.
+- “Novo usuário”: nome, e-mail, senha inicial (opcional; vazia = API gera senha forte),
+  botão **Gerar senha forte** (Web Crypto), **tipo** (`Usuário comum`/`Administrador`), plano
+  (planos cadastrados, ou fallback Free/Criador/Pro/Agência), status e opção **Enviar
+  credenciais por e-mail** (marcada por padrão). Contas criadas pelo painel já nascem
+  verificadas e ativas. Se o e-mail não for entregue, o painel mostra a senha gerada para o
+  admin repassar por canal seguro.
+- Editar: nome, e-mail, senha opcional (vazia mantém a atual), tipo, plano, status e opção de
+  enviar credenciais por e-mail (com senha vazia + envio marcado, a API gera uma nova senha
+  forte e envia).
 - Seletor rápido de plano na linha.
-- Ícone de chave: abre **“Alterar senha do usuário”** para suporte/emergência, com confirmação e
-  aviso para informar a nova senha por canal seguro.
+- Ícone de chave: abre **“Alterar senha do usuário”** com botão **Gerar senha forte**, senha
+  manual ou envio por e-mail; com o campo vazio e o envio marcado, a API gera a senha forte
+  automaticamente. Toda troca de senha apaga o token de recuperação pendente.
 - Botão ativar/desativar/bloquear; o próprio admin não pode se bloquear nem remover o próprio
   tipo admin.
 - Admin não paga plano e tem todos os recursos liberados (backend faz o bypass, exceto

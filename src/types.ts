@@ -126,6 +126,17 @@ export interface AdminUser extends User {
   updatedAt?: string
 }
 
+export interface CredentialsEmailStatus {
+  sent: boolean
+  delivered: boolean
+}
+
+/** Campos extras devolvidos pelo admin ao gerar senha e/ou enviar credenciais. */
+export interface AdminCredentialsExtras {
+  generatedPassword?: string | null
+  credentialsEmail?: CredentialsEmailStatus
+}
+
 export interface WebhookEvent {
   id: string
   provider: string

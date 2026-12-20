@@ -90,7 +90,8 @@ export function Login() {
           />
         </Field>
 
-        <div className="flex items-center justify-end text-sm">
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <span className="text-xs text-ink-500">Esqueceu a senha?</span>
           <Link to="/esqueci-senha" className="font-medium text-brand-700 hover:underline">
             Esqueci a senha
           </Link>

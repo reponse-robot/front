@@ -170,6 +170,34 @@ function parseIntegerInput(value: string, min: number): number | null {
   return Number.isInteger(parsed) && parsed >= min ? parsed : null
 }
 
+// Gera senha forte no navegador (Web Crypto) para o admin poder usar/copiar
+// antes de salvar; a API também gera aleatoriamente quando o campo fica vazio.
+const PASSWORD_GROUPS = [
+  'ABCDEFGHJKLMNPQRSTUVWXYZ',
+  'abcdefghijkmnopqrstuvwxyz',
+  '23456789',
+  '!@#$%&*',
+]
+const PASSWORD_ALPHABET = PASSWORD_GROUPS.join('')
+
+function randomIndex(max: number): number {
+  const buffer = new Uint32Array(1)
+  window.crypto.getRandomValues(buffer)
+  return (buffer[0] ?? 0) % max
+}
+
+function generateStrongPassword(length = 14): string {
+  const chars: string[] = PASSWORD_GROUPS.map((group) => group.charAt(randomIndex(group.length)))
+  while (chars.length < length) chars.push(PASSWORD_ALPHABET.charAt(randomIndex(PASSWORD_ALPHABET.length)))
+  for (let index = chars.length - 1; index > 0; index -= 1) {
+    const swapIndex = randomIndex(index + 1)
+    const current = chars[index] ?? ''
+    chars[index] = chars[swapIndex] ?? ''
+    chars[swapIndex] = current
+  }
+  return chars.join('')
+}
+
 function toPlanForm(plan: Plan): PlanForm {
   return {
     id: plan.id,
@@ -195,6 +223,8 @@ interface UserForm {
   type: 'user' | 'admin'
   plan: string
   status: 'active' | 'inactive' | 'blocked'
+  /** Envia as credenciais (senha informada ou gerada pela API) por e-mail. */
+  sendCredentials: boolean
 }
 
 const EMPTY_USER_FORM: UserForm = {
@@ -205,6 +235,7 @@ const EMPTY_USER_FORM: UserForm = {
   type: 'user',
   plan: 'free',
   status: 'active',
+  sendCredentials: true,
 }
 
 function toUserForm(user: {
@@ -224,6 +255,7 @@ function toUserForm(user: {
     type: (user.type ?? user.role) === 'admin' ? 'admin' : 'user',
     plan: normalizePlan(user.plan),
     status: user.status === 'blocked' ? 'blocked' : user.status === 'inactive' ? 'inactive' : 'active',
+    sendCredentials: false,
   }
 }
 
@@ -243,6 +275,7 @@ export function Admin() {
   const [passwordUser, setPasswordUser] = useState<AdminUser | null>(null)
   const [passwordValue, setPasswordValue] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
+  const [passwordSendEmail, setPasswordSendEmail] = useState(false)
   const [passwordError, setPasswordError] = useState('')
 
   const productsQuery = useQuery({
@@ -418,27 +451,41 @@ export function Admin() {
 
   const saveUser = useMutation({
     mutationFn: (data: UserForm) => {
+      const shared = {
+        type: data.type,
+        plan: data.plan,
+        status: data.status,
+        ...(data.sendCredentials ? { sendCredentials: true } : {}),
+      }
       if (data.id) {
         return api.users.update(data.id, {
           name: data.name.trim(),
           email: data.email.trim().toLowerCase(),
           ...(data.password ? { password: data.password } : {}),
-          type: data.type,
-          plan: data.plan,
-          status: data.status,
+          ...shared,
         })
       }
       return api.users.create({
         name: data.name.trim(),
         email: data.email.trim().toLowerCase(),
-        password: data.password,
-        type: data.type,
-        plan: data.plan,
-        status: data.status,
+        // Sem senha, a API gera uma senha forte aleatória.
+        ...(data.password ? { password: data.password } : {}),
+        ...shared,
       })
     },
-    onSuccess: () => {
-      toast.success(userForm?.id ? 'Usuário atualizado.' : 'Usuário criado.')
+    onSuccess: (result) => {
+      const emailStatus = result.credentialsEmail
+      const generatedPassword = result.generatedPassword
+      let message = userForm?.id ? 'Usuário atualizado.' : 'Usuário criado.'
+      if (emailStatus?.delivered) message += ' Credenciais enviadas para o e-mail do usuário.'
+      else if (emailStatus) message += ' Não foi possível entregar o e-mail de credenciais.'
+      toast.success(message)
+      if (generatedPassword && !emailStatus?.delivered) {
+        toast(`Senha gerada: ${generatedPassword}`, {
+          description: 'Copie agora: a senha não será exibida novamente.',
+          duration: 15000,
+        })
+      }
       setUserForm(null)
       setUserError('')
       void queryClient.invalidateQueries({ queryKey: ['users', 'all'] })
@@ -457,13 +504,27 @@ export function Admin() {
   })
 
   const setUserPassword = useMutation({
-    mutationFn: ({ id, password }: { id: string; password: string }) =>
-      api.users.setPassword(id, password),
-    onSuccess: () => {
-      toast.success('Senha alterada. Informe a nova senha ao usuário.')
+    mutationFn: ({ id, password, sendEmail }: { id: string; password: string; sendEmail: boolean }) =>
+      api.users.setPassword(id, {
+        ...(password ? { newPassword: password } : {}),
+        ...(sendEmail ? { sendEmail: true } : {}),
+      }),
+    onSuccess: (result) => {
+      const emailStatus = result.credentialsEmail
+      let message = result.message || 'Senha alterada.'
+      if (emailStatus?.delivered) message = 'Senha alterada e credenciais enviadas por e-mail.'
+      else if (emailStatus) message = 'Senha alterada, mas o e-mail de credenciais não foi entregue.'
+      toast.success(message)
+      if (result.generatedPassword && !emailStatus?.delivered) {
+        toast(`Senha gerada: ${result.generatedPassword}`, {
+          description: 'Copie agora: a senha não será exibida novamente.',
+          duration: 15000,
+        })
+      }
       setPasswordUser(null)
       setPasswordValue('')
       setPasswordConfirm('')
+      setPasswordSendEmail(false)
       setPasswordError('')
     },
     onError: (error: Error) => setPasswordError(error.message),
@@ -472,7 +533,7 @@ export function Admin() {
   function onSubmitPassword(event: FormEvent) {
     event.preventDefault()
     if (!passwordUser) return
-    if (passwordValue.length < 8) {
+    if (passwordValue && passwordValue.length < 8) {
       setPasswordError('A nova senha deve ter pelo menos 8 caracteres.')
       return
     }
@@ -480,8 +541,16 @@ export function Admin() {
       setPasswordError('As senhas não conferem.')
       return
     }
+    if (!passwordValue && !passwordSendEmail) {
+      setPasswordError('Informe uma senha ou marque “Enviar por e-mail” para gerar uma automaticamente.')
+      return
+    }
     setPasswordError('')
-    setUserPassword.mutate({ id: passwordUser.id, password: passwordValue })
+    setUserPassword.mutate({
+      id: passwordUser.id,
+      password: passwordValue,
+      sendEmail: passwordSendEmail,
+    })
   }
 
   function onSubmitUser(event: FormEvent) {
@@ -495,10 +564,7 @@ export function Admin() {
       setUserError('Informe um e-mail válido.')
       return
     }
-    if (!userForm.id && userForm.password.length < 8) {
-      setUserError('A senha deve ter pelo menos 8 caracteres.')
-      return
-    }
+    // Na criação, senha vazia = a API gera uma senha forte automaticamente.
     if (userForm.password && userForm.password.length < 8) {
       setUserError('A senha deve ter pelo menos 8 caracteres.')
       return
@@ -871,6 +937,7 @@ export function Admin() {
                       setPasswordUser(user)
                       setPasswordValue('')
                       setPasswordConfirm('')
+                      setPasswordSendEmail(false)
                       setPasswordError('')
                     }}
                     aria-label={`Alterar senha de ${user.name}`}
@@ -1324,6 +1391,7 @@ export function Admin() {
           setPasswordUser(null)
           setPasswordValue('')
           setPasswordConfirm('')
+          setPasswordSendEmail(false)
           setPasswordError('')
         }}
         title="Alterar senha do usuário"
@@ -1340,6 +1408,7 @@ export function Admin() {
                 setPasswordUser(null)
                 setPasswordValue('')
                 setPasswordConfirm('')
+                setPasswordSendEmail(false)
                 setPasswordError('')
               }}
             >
@@ -1352,7 +1421,27 @@ export function Admin() {
         }
       >
         <form id="password-form" onSubmit={onSubmitPassword} className="space-y-4">
-          <Field label="Nova senha" htmlFor="admin-new-password" hint="Mínimo de 8 caracteres.">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium text-ink-800">Senha</p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                const generated = generateStrongPassword()
+                setPasswordValue(generated)
+                setPasswordConfirm(generated)
+                setPasswordError('')
+              }}
+            >
+              <Sparkles size={14} /> Gerar senha forte
+            </Button>
+          </div>
+          <Field
+            label="Nova senha"
+            htmlFor="admin-new-password"
+            hint="Mínimo de 8 caracteres. Deixe vazio com “Enviar por e-mail” marcado para a API gerar automaticamente."
+          >
             <PasswordInput
               id="admin-new-password"
               value={passwordValue}
@@ -1368,8 +1457,21 @@ export function Admin() {
               placeholder="Repita a nova senha"
             />
           </Field>
+          <label className="flex items-start gap-2 rounded-lg border border-ink-300/70 bg-canvas/60 px-3 py-2.5 text-sm text-ink-700">
+            <input
+              type="checkbox"
+              checked={passwordSendEmail}
+              onChange={(event) => setPasswordSendEmail(event.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500/30"
+            />
+            <span>
+              Enviar a nova senha para <strong>{passwordUser?.email ?? 'o e-mail do usuário'}</strong> e
+              invalidar links de recuperação anteriores.
+            </span>
+          </label>
           <p className="rounded-lg bg-canvas px-3 py-2 text-xs text-ink-500">
-            O usuário não é notificado automaticamente. Informe a nova senha por um canal seguro.
+            Se não marcar o envio, informe a nova senha ao usuário por um canal seguro. Ao trocar a
+            senha, o token de recuperação de senha é apagado.
           </p>
           {passwordError ? (
             <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{passwordError}</p>
@@ -1425,18 +1527,48 @@ export function Admin() {
               </Field>
             </div>
 
-            <Field
-              label={userForm.id ? 'Nova senha (opcional)' : 'Senha inicial'}
-              htmlFor="user-password"
-              hint={userForm.id ? 'Deixe vazio para manter a senha atual.' : 'Mínimo de 8 caracteres.'}
-            >
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label htmlFor="user-password" className="text-sm font-medium text-ink-800">
+                  {userForm.id ? 'Nova senha (opcional)' : 'Senha inicial'}
+                </label>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setUserForm({ ...userForm, password: generateStrongPassword() })}
+                >
+                  <Sparkles size={14} /> Gerar senha forte
+                </Button>
+              </div>
               <PasswordInput
                 id="user-password"
                 value={userForm.password}
                 onChange={(event) => setUserForm({ ...userForm, password: event.target.value })}
-                placeholder={userForm.id ? '••••••••' : 'Senha inicial'}
+                placeholder={userForm.id ? '••••••••' : 'Deixe vazio para gerar automaticamente'}
               />
-            </Field>
+              <p className="mt-1.5 text-xs text-ink-500">
+                {userForm.id
+                  ? 'Deixe vazio para manter a senha atual (ou para gerar uma nova, se marcar o envio por e-mail).'
+                  : 'Mínimo de 8 caracteres. Deixe vazio para a API gerar uma senha forte automaticamente.'}
+              </p>
+            </div>
+
+            <label className="flex items-start gap-2 rounded-lg border border-ink-300/70 bg-canvas/60 px-3 py-2.5 text-sm text-ink-700">
+              <input
+                type="checkbox"
+                checked={userForm.sendCredentials}
+                onChange={(event) =>
+                  setUserForm({ ...userForm, sendCredentials: event.target.checked })
+                }
+                className="mt-0.5 h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500/30"
+              />
+              <span>
+                {userForm.id
+                  ? 'Enviar credenciais por e-mail (se a senha ficar vazia, gera uma nova senha forte antes de enviar).'
+                  : 'Enviar credenciais de acesso (e-mail e senha) para o e-mail do usuário.'}
+              </span>
+            </label>
 
             <Field
               label="Tipo"

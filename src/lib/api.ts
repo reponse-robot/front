@@ -1,5 +1,6 @@
 import type {
   ActivityResponse,
+  AdminCredentialsExtras,
   AdminUser,
   AuthSession,
   AutomationInput,
@@ -184,11 +185,18 @@ export const api = {
     create: (input: {
       name: string
       email: string
-      password: string
+      /** Vazio/ausente = a API gera uma senha forte aleatória. */
+      password?: string
       type: 'user' | 'admin'
       plan: string
       status: 'active' | 'inactive' | 'blocked'
-    }) => request<AdminUser>('/users', { method: 'POST', body: JSON.stringify(input) }),
+      /** Se true, a API envia a senha por e-mail para o usuário. */
+      sendCredentials?: boolean
+    }) =>
+      request<AdminUser & AdminCredentialsExtras>('/users', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
     update: (
       id: string,
       input: {
@@ -198,14 +206,23 @@ export const api = {
         type?: 'user' | 'admin'
         plan?: string
         status?: 'active' | 'inactive' | 'blocked'
+        sendCredentials?: boolean
+        generatePassword?: boolean
       },
-    ) => request<AdminUser>(`/users/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+    ) =>
+      request<AdminUser & AdminCredentialsExtras>(`/users/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      }),
     setStatus: (id: string, status: 'active' | 'inactive' | 'blocked') =>
       request<AdminUser>(`/users/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
-    setPassword: (id: string, newPassword: string) =>
-      request<{ message: string }>(`/users/${id}/password`, {
+    setPassword: (
+      id: string,
+      input: { newPassword?: string; generate?: boolean; sendEmail?: boolean },
+    ) =>
+      request<{ message: string } & AdminCredentialsExtras>(`/users/${id}/password`, {
         method: 'PATCH',
-        body: JSON.stringify({ newPassword }),
+        body: JSON.stringify(input),
       }),
     setPlan: (id: string, plan: string) =>
       request<User>(`/users/${id}/plan`, { method: 'PATCH', body: JSON.stringify({ plan }) }),

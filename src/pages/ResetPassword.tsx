@@ -47,7 +47,16 @@ export function ResetPassword() {
   return (
     <AuthLayout>
       <h1 className="text-2xl font-semibold">Nova senha</h1>
-      <p className="mt-1 text-sm text-ink-500">Escolha uma senha nova para sua conta.</p>
+      <p className="mt-1 text-sm text-ink-500">
+        Escolha uma senha nova para sua conta. O link de recuperação é de uso único e é invalidado
+        assim que a senha for alterada.
+      </p>
+
+      {!token ? (
+        <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          Link inválido ou incompleto. Solicite um novo e-mail em “Esqueci a senha”.
+        </p>
+      ) : null}
 
       <form className="mt-7 space-y-4" onSubmit={onSubmit}>
         <Field label="Nova senha" htmlFor="password" hint="Mínimo de 8 caracteres.">

@@ -47,8 +47,11 @@ ou aponte para `http://localhost:2222` — o proxy do Vite encaminha `/api` para
   Agência; admin só exporta se o plano dele tiver `exportData`).
 - **Configurações** (`/configuracoes`): perfil, senha, resumo semanal por e-mail, privacidade
   (LGPD) e exclusão de conta.
-- **Gestão** (`/gestao`, admin): serviços, pedidos, usuários, planos (recursos, cota, contas) e
+- **Gestão** (`/gestao`, admin): serviços, pedidos, usuários (senha manual ou gerada
+  automaticamente com envio de credenciais por e-mail), planos (recursos, cota, contas) e
   fila/webhooks.
+- **Recuperação de senha**: link “Esqueci a senha” na tela de login envia token de uso único
+  (1 hora), apagado atomicamente assim que a nova senha é definida.
 
 ## Rotas
 

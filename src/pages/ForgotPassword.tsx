@@ -34,7 +34,8 @@ export function ForgotPassword() {
     <AuthLayout>
       <h1 className="text-2xl font-semibold">Recuperar senha</h1>
       <p className="mt-1 text-sm text-ink-500">
-        Informe seu e-mail. Enviaremos um link válido por 1 hora para você criar uma nova senha.
+        Informe seu e-mail. Enviaremos um link válido por 1 hora e de uso único; ao definir a nova
+        senha, o token de recuperação é apagado automaticamente.
       </p>
 
       <form className="mt-7 space-y-4" onSubmit={onSubmit}>

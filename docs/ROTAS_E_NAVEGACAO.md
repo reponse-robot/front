@@ -8,10 +8,10 @@ diretamente.
 
 | Caminho | Componente | Guard | Observação |
 | --- | --- | --- | --- |
-| `/login` | `Login` | público | e-mail/senha + reenvio de verificação quando `EMAIL_NOT_VERIFIED` |
+| `/login` | `Login` | público | e-mail/senha, link “Esqueci a senha” (recuperação por e-mail) e reenvio de verificação quando `EMAIL_NOT_VERIFIED` |
 | `/cadastro` | `Register` | público | cria conta Free e mostra tela “Confirme seu e-mail” |
-| `/esqueci-senha` | `ForgotPassword` | público | envia link de redefinição; em dev mostra o link |
-| `/redefinir-senha` | `ResetPassword` | público | lê `?token=` e define nova senha |
+| `/esqueci-senha` | `ForgotPassword` | público | envia link de redefinição (1h, uso único); em dev mostra o link; resposta é genérica |
+| `/redefinir-senha` | `ResetPassword` | público | lê `?token=` e define nova senha; o backend consome o token atomicamente e o apaga |
 | `/validate` | `ValidateEmail` | público | confirma e-mail via `?token=`, cria sessão e vai ao painel |
 | `/privacidade` | `Privacy` | público | página LGPD; se logado, permite baixar dados e ver resumo |
 | `/` | `Dashboard` | `RequireAuth` | resumo, cota, KPIs, onboarding, analytics (recurso `analytics`) e atividade recente |
