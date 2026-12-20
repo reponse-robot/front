@@ -36,6 +36,9 @@ import { cn } from '@/lib/utils'
 import { useAuth } from '@/stores/auth'
 import type {
   AdminUser,
+  CaktoEvent,
+  CaktoEventStatus,
+  CaktoMapping,
   Order,
   OrderStatus,
   Plan,
@@ -65,6 +68,36 @@ type Tab = 'products' | 'orders' | 'users' | 'plans' | 'queue'
 
 const PRODUCT_TYPES = Object.keys(PRODUCT_TYPE_LABELS) as ProductType[]
 const ORDER_STATUSES: OrderStatus[] = ['pending', 'paid', 'canceled', 'refunded']
+
+const CAKTO_PAGE_SIZE = 20
+const CAKTO_STATUS_LABELS: Record<CaktoEventStatus, string> = {
+  RECEIVED: 'Recebido',
+  PROCESSED: 'Processado',
+  FAILED: 'Falha',
+  IGNORED: 'Ignorado',
+}
+const CAKTO_STATUS_TONES: Record<CaktoEventStatus, 'warning' | 'success' | 'danger' | 'neutral'> = {
+  RECEIVED: 'warning',
+  PROCESSED: 'success',
+  FAILED: 'danger',
+  IGNORED: 'neutral',
+}
+
+interface CaktoMappingForm {
+  id: string | null
+  externalId: string
+  kind: 'product' | 'offer'
+  label: string
+  planCode: string
+}
+
+const EMPTY_MAPPING_FORM: CaktoMappingForm = {
+  id: null,
+  externalId: '',
+  kind: 'product',
+  label: '',
+  planCode: 'criador',
+}
 
 interface ProductForm {
   id: string | null
@@ -277,6 +310,13 @@ export function Admin() {
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const [passwordSendEmail, setPasswordSendEmail] = useState(false)
   const [passwordError, setPasswordError] = useState('')
+  const [caktoStatusFilter, setCaktoStatusFilter] = useState<CaktoEventStatus | ''>('')
+  const [caktoSearch, setCaktoSearch] = useState('')
+  const [caktoPage, setCaktoPage] = useState(0)
+  const [caktoDetail, setCaktoDetail] = useState<CaktoEvent | null>(null)
+  const [mappingForm, setMappingForm] = useState<CaktoMappingForm>({ ...EMPTY_MAPPING_FORM })
+  const [mappingError, setMappingError] = useState('')
+  const [deletingMapping, setDeletingMapping] = useState<CaktoMapping | null>(null)
 
   const productsQuery = useQuery({
     queryKey: ['catalog', 'products'],
@@ -298,10 +338,29 @@ export function Admin() {
     queryFn: () => api.catalog.plans(true),
   })
 
-  const webhookQuery = useQuery({
-    queryKey: ['webhooks', 'events'],
-    queryFn: api.webhooks.events,
-    enabled: tab === 'plans' || tab === 'queue',
+  const caktoStatusQuery = useQuery({
+    queryKey: ['cakto', 'status'],
+    queryFn: api.cakto.status,
+    enabled: tab === 'queue',
+    refetchInterval: tab === 'queue' ? 30_000 : false,
+  })
+
+  const caktoEventsQuery = useQuery({
+    queryKey: ['cakto', 'events', caktoStatusFilter, caktoSearch.trim(), caktoPage],
+    queryFn: () =>
+      api.cakto.events({
+        ...(caktoStatusFilter ? { status: caktoStatusFilter } : {}),
+        ...(caktoSearch.trim() ? { q: caktoSearch.trim() } : {}),
+        limit: CAKTO_PAGE_SIZE,
+        offset: caktoPage * CAKTO_PAGE_SIZE,
+      }),
+    enabled: tab === 'queue',
+  })
+
+  const caktoMappingsQuery = useQuery({
+    queryKey: ['cakto', 'mappings'],
+    queryFn: api.cakto.mappings,
+    enabled: tab === 'queue',
   })
 
   const queueQuery = useQuery({
@@ -320,7 +379,11 @@ export function Admin() {
   const orders = ordersQuery.data ?? []
   const users = usersQuery.data ?? []
   const plans = plansQuery.data ?? []
-  const webhookEvents = webhookQuery.data ?? []
+  const caktoStatus = caktoStatusQuery.data
+  const caktoEvents = caktoEventsQuery.data
+  const caktoEventsItems = caktoEvents?.items ?? []
+  const caktoMappings = caktoMappingsQuery.data?.mappings ?? []
+  const caktoPaidPlans = caktoMappingsQuery.data?.plans ?? []
   const resourceLabels: PlanResourceLabels = resourceQuery.data ?? PLAN_RESOURCE_LABELS
 
   const hasError =
@@ -384,6 +447,77 @@ export function Admin() {
         `Fila processada: ${processed} item(ns), ${failed} falha(s), ${result.recovered} recuperado(s).`,
       )
       void queryClient.invalidateQueries({ queryKey: ['queue', 'stats'] })
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const retryCaktoEvent = useMutation({
+    mutationFn: (id: string) => api.cakto.retryEvent(id),
+    onSuccess: (result) => {
+      const status = result.event?.status
+      toast.success(status ? `Evento reprocessado: ${CAKTO_STATUS_LABELS[status]}.` : 'Evento reprocessado.')
+      void queryClient.invalidateQueries({ queryKey: ['cakto'] })
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const deleteCaktoEvent = useMutation({
+    mutationFn: (id: string) => api.cakto.deleteEvent(id),
+    onSuccess: () => {
+      toast.success('Evento Cakto excluído.')
+      setCaktoDetail(null)
+      void queryClient.invalidateQueries({ queryKey: ['cakto'] })
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const processCakto = useMutation({
+    mutationFn: () => api.cakto.processPending(100),
+    onSuccess: (result) => {
+      toast.success(
+        `Eventos pendentes: ${result.processed} processado(s) de ${result.found} encontrado(s).`,
+      )
+      void queryClient.invalidateQueries({ queryKey: ['cakto'] })
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const saveMapping = useMutation({
+    mutationFn: (data: CaktoMappingForm) => {
+      const payload = {
+        externalId: data.externalId.trim(),
+        kind: data.kind,
+        label: data.label.trim(),
+        planCode: data.planCode,
+      }
+      if (data.id) return api.cakto.updateMapping(data.id, payload)
+      return api.cakto.createMapping(payload)
+    },
+    onSuccess: () => {
+      toast.success(mappingForm.id ? 'Mapeamento atualizado.' : 'Mapeamento salvo.')
+      setMappingForm({ ...EMPTY_MAPPING_FORM, planCode: caktoPaidPlans[0]?.code ?? 'criador' })
+      setMappingError('')
+      void queryClient.invalidateQueries({ queryKey: ['cakto', 'mappings'] })
+    },
+    onError: (error: Error) => setMappingError(error.message),
+  })
+
+  const toggleMapping = useMutation({
+    mutationFn: (mapping: CaktoMapping) =>
+      api.cakto.updateMapping(mapping.id, { active: !mapping.active }),
+    onSuccess: (_updated, mapping) => {
+      toast.success(mapping.active ? 'Mapeamento desativado.' : 'Mapeamento ativado.')
+      void queryClient.invalidateQueries({ queryKey: ['cakto', 'mappings'] })
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const removeMapping = useMutation({
+    mutationFn: (id: string) => api.cakto.deleteMapping(id),
+    onSuccess: () => {
+      toast.success('Mapeamento excluído.')
+      setDeletingMapping(null)
+      void queryClient.invalidateQueries({ queryKey: ['cakto', 'mappings'] })
     },
     onError: (error: Error) => toast.error(error.message),
   })
@@ -669,6 +803,45 @@ export function Admin() {
     }
     setPlanError('')
     savePlan.mutate(planForm)
+  }
+
+  function resetMappingForm() {
+    setMappingForm({ ...EMPTY_MAPPING_FORM, planCode: caktoPaidPlans[0]?.code ?? 'criador' })
+    setMappingError('')
+  }
+
+  function editMapping(mapping: CaktoMapping) {
+    setMappingError('')
+    setMappingForm({
+      id: mapping.id,
+      externalId: mapping.externalId,
+      kind: mapping.kind,
+      label: mapping.label,
+      planCode: mapping.planCode,
+    })
+  }
+
+  function onSubmitMapping(event: FormEvent) {
+    event.preventDefault()
+    if (!mappingForm.externalId.trim()) {
+      setMappingError('Informe o ID do produto ou da oferta na Cakto.')
+      return
+    }
+    if (!mappingForm.planCode || !caktoPaidPlans.some((plan) => plan.code === mappingForm.planCode)) {
+      setMappingError('Selecione um plano pago ativo (Criador, Pro ou Agência).')
+      return
+    }
+    setMappingError('')
+    saveMapping.mutate(mappingForm)
+  }
+
+  async function openCaktoEvent(id: string) {
+    try {
+      const result = await api.cakto.event(id)
+      setCaktoDetail(result.event)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível carregar o evento.')
+    }
   }
 
   function onSubmit(event: FormEvent) {
@@ -1055,33 +1228,420 @@ export function Admin() {
             )}
           </Card>
 
+          <Card className="p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-2">
+                <Webhook size={18} className="mt-0.5 text-brand-600" />
+                <div>
+                  <p className="text-sm font-semibold">Webhook Cakto</p>
+                  <p className="text-xs text-ink-500">
+                    O plano concedido vem sempre do mapeamento local produto/oferta → plano — nunca do nome ou
+                    valor pago. Sem mapeamento ativo o evento fica como Falha para revisão.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    void caktoStatusQuery.refetch()
+                    void caktoEventsQuery.refetch()
+                    void caktoMappingsQuery.refetch()
+                  }}
+                  disabled={caktoStatusQuery.isFetching}
+                >
+                  <RefreshCw size={14} className={caktoStatusQuery.isFetching ? 'animate-spin' : ''} /> Atualizar
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => processCakto.mutate()}
+                  disabled={processCakto.isPending}
+                  title="Processa eventos RECEIVED pendentes (útil em serverless)"
+                >
+                  <Power size={14} /> {processCakto.isPending ? 'Processando…' : 'Processar pendentes'}
+                </Button>
+              </div>
+            </div>
+
+            {caktoStatusQuery.isError ? (
+              <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+                <span>
+                  {caktoStatusQuery.error instanceof Error
+                    ? caktoStatusQuery.error.message
+                    : 'Não foi possível carregar o status do webhook Cakto.'}
+                </span>
+                <Button variant="secondary" size="sm" onClick={() => void caktoStatusQuery.refetch()}>
+                  Tentar novamente
+                </Button>
+              </div>
+            ) : (
+              <div className="mt-4 grid gap-3 md:grid-cols-2">
+                <div className="rounded-lg border border-ink-300/60 bg-canvas p-3">
+                  <p className="text-xs font-medium text-ink-700">URL pública do webhook</p>
+                  <code className="mt-1 block break-all rounded bg-surface px-2 py-1 text-xs text-ink-800">
+                    {caktoStatus?.webhookUrl ?? 'Defina PUBLIC_API_URL ou CAKTO_WEBHOOK_URL no .env da API'}
+                  </code>
+                  <p className="mt-1 text-[11px] text-ink-500">
+                    POST {caktoStatus?.webhookPath ?? '/api/v1/payments/webhooks/cakto'}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-ink-300/60 bg-canvas p-3 text-xs text-ink-600">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {caktoStatus ? (
+                      caktoStatus.configured ? (
+                        <Badge tone="success">Configurado ({caktoStatus.secretCount} segredo(s))</Badge>
+                      ) : (
+                        <Badge tone="danger">Sem CAKTO_WEBHOOK_SECRET</Badge>
+                      )
+                    ) : (
+                      <Badge tone="neutral">Carregando…</Badge>
+                    )}
+                    {caktoStatus ? (
+                      <Badge tone={caktoStatus.allowBodySecret ? 'info' : 'neutral'}>
+                        Fallback body secret {caktoStatus.allowBodySecret ? 'ligado' : 'desligado'}
+                      </Badge>
+                    ) : null}
+                    {caktoStatus ? <Badge tone="neutral">Tolerância {caktoStatus.toleranceSeconds}s</Badge> : null}
+                    {caktoStatus ? <Badge tone="neutral">Retenção {caktoStatus.retentionDays}d</Badge> : null}
+                  </div>
+                  {caktoStatus && !caktoStatus.configured ? (
+                    <p className="mt-2 text-xs text-red-700">
+                      Configure CAKTO_WEBHOOK_SECRET no .env da API (sem ele o webhook responde 503). Cadastre a
+                      URL acima no painel da Cakto.
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-xs text-ink-500">
+                      Cadastre a URL acima no painel da Cakto. Segredos nunca são exibidos aqui.
+                    </p>
+                  )}
+                  {caktoStatus ? (
+                    <p className="mt-2 text-[11px] text-ink-500">
+                      Recebidos {caktoStatus.counts.RECEIVED} · Processados {caktoStatus.counts.PROCESSED} · Falhas{' '}
+                      {caktoStatus.counts.FAILED} · Ignorados {caktoStatus.counts.IGNORED}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            )}
+          </Card>
+
           <Card className="overflow-hidden">
             <div className="flex items-center gap-2 border-b border-ink-300/50 px-4 py-3">
-              <Webhook size={16} className="text-brand-600" />
+              <Layers size={16} className="text-brand-600" />
               <div>
-                <p className="text-sm font-semibold">Últimos webhooks de pagamento</p>
+                <p className="text-sm font-semibold">Mapeamento de produtos/ofertas → planos</p>
                 <p className="text-xs text-ink-500">
-                  Eventos recebidos dos provedores. Reentregas do mesmo evento são ignoradas.
+                  O plano concedido vem do mapeamento local (oferta tem prioridade sobre produto; só Criador, Pro e
+                  Agência). Sem mapeamento ativo o evento fica como Falha (unmapped-product) para revisão — depois
+                  de mapear, use Reprocessar.
                 </p>
               </div>
             </div>
-            {webhookEvents.length === 0 ? (
-              <p className="px-4 py-4 text-xs text-ink-500">Nenhum evento recebido ainda.</p>
+
+            <div className="grid gap-4 border-b border-ink-300/40 p-4 lg:grid-cols-[minmax(0,1fr)_260px]">
+              <form onSubmit={onSubmitMapping} className="space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <Field label="ID na Cakto" htmlFor="cakto-mapping-external">
+                    <Input
+                      id="cakto-mapping-external"
+                      value={mappingForm.externalId}
+                      onChange={(event) => setMappingForm({ ...mappingForm, externalId: event.target.value })}
+                      placeholder="product.id ou offer.id"
+                    />
+                  </Field>
+                  <Field label="Tipo" htmlFor="cakto-mapping-kind">
+                    <Select
+                      id="cakto-mapping-kind"
+                      value={mappingForm.kind}
+                      onChange={(event) =>
+                        setMappingForm({
+                          ...mappingForm,
+                          kind: event.target.value === 'offer' ? 'offer' : 'product',
+                        })
+                      }
+                    >
+                      <option value="product">Produto</option>
+                      <option value="offer">Oferta</option>
+                    </Select>
+                  </Field>
+                  <Field label="Rótulo (opcional)" htmlFor="cakto-mapping-label">
+                    <Input
+                      id="cakto-mapping-label"
+                      value={mappingForm.label}
+                      onChange={(event) => setMappingForm({ ...mappingForm, label: event.target.value })}
+                      placeholder="Ex.: Criador mensal"
+                    />
+                  </Field>
+                  <Field label="Plano concedido" htmlFor="cakto-mapping-plan">
+                    <Select
+                      id="cakto-mapping-plan"
+                      value={mappingForm.planCode}
+                      onChange={(event) => setMappingForm({ ...mappingForm, planCode: event.target.value })}
+                      disabled={caktoPaidPlans.length === 0}
+                    >
+                      {caktoPaidPlans.length === 0 ? <option value="">Nenhum plano pago ativo</option> : null}
+                      {caktoPaidPlans.map((plan) => (
+                        <option key={plan.code} value={plan.code}>
+                          {plan.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+                {mappingError ? (
+                  <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{mappingError}</p>
+                ) : null}
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" size="sm" disabled={saveMapping.isPending || caktoPaidPlans.length === 0}>
+                    <Plus size={14} />{' '}
+                    {saveMapping.isPending
+                      ? 'Salvando…'
+                      : mappingForm.id
+                        ? 'Salvar alterações'
+                        : 'Adicionar mapeamento'}
+                  </Button>
+                  {mappingForm.id ? (
+                    <Button type="button" variant="secondary" size="sm" onClick={resetMappingForm}>
+                      Cancelar edição
+                    </Button>
+                  ) : null}
+                </div>
+              </form>
+              <div className="rounded-lg border border-ink-300/60 bg-canvas p-3 text-xs text-ink-600">
+                <p className="font-medium text-ink-800">Como funciona</p>
+                <p className="mt-1">
+                  1. Copie o <code className="rounded bg-surface px-1">product.id</code> ou{' '}
+                  <code className="rounded bg-surface px-1">offer.id</code> do pedido no evento Cakto (abaixo).
+                </p>
+                <p className="mt-1">2. Escolha o tipo correto e o plano pago. Ofertas têm prioridade sobre produtos.</p>
+                <p className="mt-1">
+                  3. Ative o mapeamento e clique em <strong>Reprocessar</strong> no evento com falha.
+                </p>
+              </div>
+            </div>
+
+            {caktoMappingsQuery.isError ? (
+              <div className="flex flex-wrap items-center gap-2 px-4 py-3 text-xs text-red-700">
+                <span>
+                  {caktoMappingsQuery.error instanceof Error
+                    ? caktoMappingsQuery.error.message
+                    : 'Não foi possível carregar os mapeamentos.'}
+                </span>
+                <Button variant="secondary" size="sm" onClick={() => void caktoMappingsQuery.refetch()}>
+                  Tentar novamente
+                </Button>
+              </div>
+            ) : caktoMappings.length === 0 ? (
+              <p className="px-4 py-4 text-xs text-ink-500">
+                Nenhum mapeamento cadastrado. Eventos de compra chegam como Falha (unmapped-product) até existir um
+                mapeamento ativo.
+              </p>
             ) : (
               <div className="divide-y divide-ink-300/40">
-                {webhookEvents.slice(0, 12).map((event) => (
-                  <div key={event.id} className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-xs">
-                    <Badge tone="neutral">{event.provider}</Badge>
-                    <span className="font-medium text-ink-700">{event.type}</span>
-                    <span className="min-w-0 flex-1 truncate text-ink-500">{event.providerEventId}</span>
-                    <Badge tone={event.processedAt ? 'success' : 'warning'}>
-                      {event.processedAt ? 'Processado' : 'Pendente'}
-                    </Badge>
-                    <span className="text-ink-500">{formatDateTime(event.createdAt)}</span>
+                {caktoMappings.map((mapping) => (
+                  <div key={mapping.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge tone={mapping.kind === 'offer' ? 'accent' : 'info'}>
+                          {mapping.kind === 'offer' ? 'Oferta' : 'Produto'}
+                        </Badge>
+                        <code className="truncate rounded bg-canvas px-1.5 py-0.5 text-xs text-ink-800">
+                          {mapping.externalId}
+                        </code>
+                        <Badge tone="brand">{planLabel(mapping.planCode)}</Badge>
+                        {mapping.active ? (
+                          <Badge tone="success">Ativo</Badge>
+                        ) : (
+                          <Badge tone="danger">Inativo</Badge>
+                        )}
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-ink-500">{mapping.label || 'Sem rótulo'}</p>
+                    </div>
+                    <Switch
+                      checked={mapping.active}
+                      onChange={() => toggleMapping.mutate(mapping)}
+                      label={
+                        mapping.active
+                          ? `Desativar mapeamento ${mapping.externalId}`
+                          : `Ativar mapeamento ${mapping.externalId}`
+                      }
+                      disabled={toggleMapping.isPending}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => editMapping(mapping)}
+                      aria-label={`Editar mapeamento ${mapping.externalId}`}
+                    >
+                      <Pencil size={15} />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setDeletingMapping(mapping)}
+                      aria-label={`Excluir mapeamento ${mapping.externalId}`}
+                    >
+                      <Trash2 size={15} className="text-red-500" />
+                    </Button>
                   </div>
                 ))}
               </div>
             )}
+          </Card>
+
+          <Card className="overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-300/50 px-4 py-3">
+              <div className="flex items-center gap-2">
+                <Webhook size={16} className="text-brand-600" />
+                <div>
+                  <p className="text-sm font-semibold">Eventos Cakto</p>
+                  <p className="text-xs text-ink-500">
+                    Log idempotente por evento/pedido (payload sanitizado, sem segredo, documento, telefone ou
+                    cartão). Reprocessar é idempotente e não duplica a concessão.
+                  </p>
+                </div>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void caktoEventsQuery.refetch()}
+                disabled={caktoEventsQuery.isFetching}
+              >
+                <RefreshCw size={14} className={caktoEventsQuery.isFetching ? 'animate-spin' : ''} /> Atualizar
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 border-b border-ink-300/40 px-4 py-3">
+              <Select
+                value={caktoStatusFilter}
+                onChange={(event) => {
+                  setCaktoStatusFilter(event.target.value as CaktoEventStatus | '')
+                  setCaktoPage(0)
+                }}
+                className="h-9 w-44"
+                aria-label="Filtrar eventos Cakto por status"
+              >
+                <option value="">Todos os status</option>
+                {(Object.keys(CAKTO_STATUS_LABELS) as CaktoEventStatus[]).map((status) => (
+                  <option key={status} value={status}>
+                    {CAKTO_STATUS_LABELS[status]}
+                  </option>
+                ))}
+              </Select>
+              <div className="relative min-w-[220px] flex-1">
+                <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-400" />
+                <Input
+                  value={caktoSearch}
+                  onChange={(event) => {
+                    setCaktoSearch(event.target.value)
+                    setCaktoPage(0)
+                  }}
+                  placeholder="Buscar por pedido, e-mail, produto ou evento"
+                  className="pl-9"
+                  aria-label="Buscar eventos Cakto"
+                />
+              </div>
+            </div>
+
+            {caktoEventsQuery.isError ? (
+              <div className="flex flex-wrap items-center gap-2 px-4 py-4 text-xs text-red-700">
+                <span>
+                  {caktoEventsQuery.error instanceof Error
+                    ? caktoEventsQuery.error.message
+                    : 'Não foi possível carregar os eventos Cakto.'}
+                </span>
+                <Button variant="secondary" size="sm" onClick={() => void caktoEventsQuery.refetch()}>
+                  Tentar novamente
+                </Button>
+              </div>
+            ) : caktoEventsQuery.isLoading ? (
+              <p className="px-4 py-4 text-xs text-ink-500">Carregando eventos…</p>
+            ) : caktoEventsItems.length === 0 ? (
+              <p className="px-4 py-4 text-xs text-ink-500">
+                Nenhum evento Cakto encontrado{caktoSearch.trim() || caktoStatusFilter ? ' para os filtros atuais' : ''}.
+              </p>
+            ) : (
+              <div className="divide-y divide-ink-300/40">
+                {caktoEventsItems.map((event) => (
+                  <div key={event.caktoEventId} className="space-y-1.5 px-4 py-3 text-xs">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge tone={CAKTO_STATUS_TONES[event.status]}>{CAKTO_STATUS_LABELS[event.status]}</Badge>
+                      <span className="font-medium text-ink-800">{event.event}</span>
+                      {event.orderId ? <span className="text-ink-500">pedido {event.orderId}</span> : null}
+                      {event.orderStatus ? <Badge tone="neutral">{event.orderStatus}</Badge> : null}
+                      <span className="ml-auto text-ink-500">{formatDateTime(event.receivedAt)}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-600">
+                      <span>{event.email ?? 'sem e-mail'}</span>
+                      <span>
+                        produto {event.productName ?? event.productId ?? '—'}
+                        {event.offerId ? ` · oferta ${event.offerId}` : ''}
+                      </span>
+                      {event.amount !== null ? (
+                        <span className="font-medium tabular-nums">{formatCurrency(event.amount)}</span>
+                      ) : null}
+                      <span>plano {event.planCode ? planLabel(event.planCode) : '—'}</span>
+                      <span>tentativa(s): {event.attempts}</span>
+                    </div>
+                    {event.lastError ? <p className="text-red-700">Motivo/erro: {event.lastError}</p> : null}
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Button variant="ghost" size="sm" onClick={() => void openCaktoEvent(event.caktoEventId)}>
+                        Ver payload
+                      </Button>
+                      {event.status === 'FAILED' || event.status === 'RECEIVED' ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => retryCaktoEvent.mutate(event.caktoEventId)}
+                          disabled={retryCaktoEvent.isPending}
+                        >
+                          <RefreshCw size={13} className={retryCaktoEvent.isPending ? 'animate-spin' : ''} />{' '}
+                          Reprocessar
+                        </Button>
+                      ) : null}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => deleteCaktoEvent.mutate(event.caktoEventId)}
+                        disabled={deleteCaktoEvent.isPending}
+                        aria-label={`Excluir evento ${event.orderId ?? event.caktoEventId}`}
+                      >
+                        <Trash2 size={13} className="text-red-500" /> Excluir
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {caktoEvents && caktoEvents.total > 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-300/40 px-4 py-3 text-xs text-ink-500">
+                <span>
+                  {caktoEvents.offset + 1}–{Math.min(caktoEvents.offset + caktoEvents.items.length, caktoEvents.total)} de{' '}
+                  {formatNumber(caktoEvents.total)} evento(s) · retenção {caktoEvents.retentionDays} dia(s)
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={caktoPage === 0}
+                    onClick={() => setCaktoPage((page) => Math.max(0, page - 1))}
+                  >
+                    Anterior
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={!caktoEvents.hasMore}
+                    onClick={() => setCaktoPage((page) => page + 1)}
+                  >
+                    Próxima
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </Card>
         </div>
       ) : (
@@ -1193,34 +1753,6 @@ export function Admin() {
             )}
           </Card>
 
-          <Card className="overflow-hidden">
-            <div className="flex items-center gap-2 border-b border-ink-300/50 px-4 py-3">
-              <Webhook size={16} className="text-brand-600" />
-              <div>
-                <p className="text-sm font-semibold">Últimos webhooks</p>
-                <p className="text-xs text-ink-500">
-                  Eventos de pagamento recebidos. Reentregas do mesmo evento são ignoradas.
-                </p>
-              </div>
-            </div>
-            {webhookEvents.length === 0 ? (
-              <p className="px-4 py-4 text-xs text-ink-500">Nenhum evento recebido ainda.</p>
-            ) : (
-              <div className="divide-y divide-ink-300/40">
-                {webhookEvents.slice(0, 12).map((event) => (
-                  <div key={event.id} className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-xs">
-                    <Badge tone="neutral">{event.provider}</Badge>
-                    <span className="font-medium text-ink-700">{event.type}</span>
-                    <span className="min-w-0 flex-1 truncate text-ink-500">{event.providerEventId}</span>
-                    <Badge tone={event.processedAt ? 'success' : 'warning'}>
-                      {event.processedAt ? 'Processado' : 'Pendente'}
-                    </Badge>
-                    <span className="text-ink-500">{formatDate(event.createdAt)}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
         </div>
       )}
 
@@ -1832,6 +2364,65 @@ export function Admin() {
           Se houver usuários neste plano, ele não será apagado: ficará <strong className="text-ink-800">inativo</strong>{' '}
           para preservar o acesso de quem já está nele. Para excluir de verdade, mova os usuários para outro plano antes.
         </p>
+      </Modal>
+
+      <Modal
+        open={Boolean(deletingMapping)}
+        onClose={() => setDeletingMapping(null)}
+        title="Excluir mapeamento"
+        description={deletingMapping ? `${deletingMapping.kind === 'offer' ? 'Oferta' : 'Produto'} ${deletingMapping.externalId}` : undefined}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setDeletingMapping(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => deletingMapping && removeMapping.mutate(deletingMapping.id)}
+              disabled={removeMapping.isPending}
+            >
+              {removeMapping.isPending ? 'Excluindo…' : 'Excluir mapeamento'}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-600">
+          Sem este mapeamento (ou com ele inativo), novos eventos desse produto/oferta ficam como{' '}
+          <strong className="text-ink-800">Falha (unmapped-product)</strong> e nenhum plano é concedido. Eventos já
+          processados não são alterados.
+        </p>
+      </Modal>
+
+      <Modal
+        open={Boolean(caktoDetail)}
+        onClose={() => setCaktoDetail(null)}
+        title="Evento Cakto"
+        description={caktoDetail ? `${caktoDetail.event} · ${caktoDetail.orderId ?? caktoDetail.caktoEventId}` : undefined}
+        width="max-w-2xl"
+        footer={
+          <Button variant="secondary" onClick={() => setCaktoDetail(null)}>
+            Fechar
+          </Button>
+        }
+      >
+        {caktoDetail ? (
+          <div className="space-y-3 text-xs">
+            <div className="flex flex-wrap gap-1.5">
+              <Badge tone={CAKTO_STATUS_TONES[caktoDetail.status]}>
+                {CAKTO_STATUS_LABELS[caktoDetail.status]}
+              </Badge>
+              {caktoDetail.email ? <Badge tone="neutral">{caktoDetail.email}</Badge> : null}
+              {caktoDetail.planCode ? <Badge tone="brand">{planLabel(caktoDetail.planCode)}</Badge> : null}
+              {caktoDetail.lastError ? <Badge tone="danger">{caktoDetail.lastError}</Badge> : null}
+            </div>
+            <p className="text-ink-500">
+              Payload sanitizado (allowlist): sem segredo, documento, telefone, endereço ou cartão.
+            </p>
+            <pre className="max-h-96 overflow-auto rounded-lg border border-ink-300/60 bg-canvas p-3 text-[11px] leading-relaxed text-ink-800">
+              {JSON.stringify(caktoDetail.payload ?? {}, null, 2)}
+            </pre>
+          </div>
+        ) : null}
       </Modal>
 
       <Modal

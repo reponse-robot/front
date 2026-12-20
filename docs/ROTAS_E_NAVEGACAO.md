@@ -23,7 +23,7 @@ diretamente.
 | `/planos` | `Plans` | `RequireAuth` | plano atual, cota, comparação de recursos, compras |
 | `/exportar` | `Export` | `RequirePlanResource('exportData')` | exportação PDF/CSV/XLSX |
 | `/configuracoes` | `Settings` | `RequireAuth` | abas Perfil, Segurança, Notificações, Privacidade, Conta (`?tab=`) |
-| `/gestao` | `Admin` | `RequireAuth` + `RequireAdmin` | abas Serviços, Pedidos, Usuários, Planos, Fila e webhooks |
+| `/gestao` | `Admin` | `RequireAuth` + `RequireAdmin` | abas Serviços, Pedidos, Usuários, Planos, Fila e webhooks (fila FIFO + Cakto) |
 | `*` | `NotFound` | público | página 404 do Comentou |
 
 `RequireAuth` redireciona para `/login` quando não há token. `RequireAdmin` redireciona para `/`
@@ -60,7 +60,9 @@ quando `user.type !== 'admin'`.
   da sessão anterior.
 - As páginas de dados (Dashboard, Automações, Contas, Links/cliques, Atividade, Loja, Planos,
   Exportar) tratam `isError` com `LoadError` + “Tentar novamente” em vez de exibir estado vazio
-  enganoso.
+  enganoso. A aba **Fila e webhooks** do Admin também mostra erro + retry nas consultas Cakto
+  (status, eventos e mapeamentos), com filtro de status, busca, paginação, mapeamento
+  produto/oferta → plano pago e ações Reprocessar/Ver payload/Excluir.
 
 ## 3. Navegação (`src/components/AppShell.tsx`)
 

@@ -137,17 +137,73 @@ export interface AdminCredentialsExtras {
   credentialsEmail?: CredentialsEmailStatus
 }
 
-export interface WebhookEvent {
-  id: string
-  provider: string
-  providerEventId: string
-  type: string
+export type CaktoEventStatus = 'RECEIVED' | 'PROCESSED' | 'FAILED' | 'IGNORED'
+export type CaktoMappingKind = 'product' | 'offer'
+
+export interface CaktoEvent {
+  caktoEventId: string
+  providerEventKey: string
+  event: string
+  orderId: string | null
+  orderStatus: string | null
   email: string | null
-  plan: string | null
-  payload: Record<string, unknown> | null
+  productId: string | null
+  productName: string | null
+  offerId: string | null
+  amount: number | null
+  planCode: string | null
+  status: CaktoEventStatus
+  attempts: number
+  lastError: string | null
+  /** Presente apenas no detalhe (payload sanitizado pela allowlist). */
+  payload?: Record<string, unknown> | null
+  receivedAt: string
   processedAt: string | null
-  error: string | null
-  createdAt: string
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface CaktoEventsResponse {
+  items: CaktoEvent[]
+  total: number
+  limit: number
+  offset: number
+  hasMore: boolean
+  retentionDays: number
+}
+
+export interface CaktoMapping {
+  id: string
+  externalId: string
+  kind: CaktoMappingKind
+  planCode: string
+  label: string
+  active: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface CaktoPaidPlanOption {
+  code: string
+  name: string
+  priceMonthly: number
+}
+
+export interface CaktoMappingsResponse {
+  mappings: CaktoMapping[]
+  plans: CaktoPaidPlanOption[]
+}
+
+export interface CaktoStatus {
+  provider: 'cakto'
+  configured: boolean
+  secretCount: number
+  webhookPath: string
+  webhookUrl: string | null
+  allowBodySecret: boolean
+  toleranceSeconds: number
+  retentionDays: number
+  counts: Record<CaktoEventStatus, number>
 }
 
 export type SocialPlatform = 'INSTAGRAM' | 'FACEBOOK' | 'TIKTOK'

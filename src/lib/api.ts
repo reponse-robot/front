@@ -3,6 +3,11 @@ import type {
   AdminCredentialsExtras,
   AdminUser,
   AuthSession,
+  CaktoEvent,
+  CaktoEventsResponse,
+  CaktoMapping,
+  CaktoMappingsResponse,
+  CaktoStatus,
   AutomationInput,
   AutomationRule,
   DashboardAnalytics,
@@ -28,7 +33,6 @@ import type {
   SocialAccount,
   SocialAccountInput,
   User,
-  WebhookEvent,
   WeeklySummary,
 } from '@/types'
 
@@ -362,7 +366,77 @@ export const api = {
     all: () => request<ExportBundle>('/export/all'),
   },
 
-  webhooks: {
-    events: () => request<WebhookEvent[]>('/webhooks/payments/events'),
+  cakto: {
+    status: () => request<CaktoStatus>('/payments/cakto/status'),
+    processPending: (limit = 100) =>
+      request<{ found: number; processed: number }>('/payments/cakto/process', {
+        method: 'POST',
+        body: JSON.stringify({ limit }),
+      }),
+    events: (
+      filters: { status?: string; event?: string; q?: string; limit?: number; offset?: number } = {},
+    ) =>
+      request<CaktoEventsResponse>(
+        `/payments/cakto/events${query({
+          status: filters.status,
+          event: filters.event,
+          q: filters.q,
+          limit: filters.limit,
+          offset: filters.offset,
+        })}`,
+      ),
+    event: (id: string) =>
+      request<{ event: CaktoEvent }>(`/payments/cakto/events/${encodeURIComponent(id)}`),
+    retryEvent: (id: string) =>
+      request<{ retried: boolean; event: CaktoEvent | null }>(
+        `/payments/cakto/events/${encodeURIComponent(id)}/retry`,
+        { method: 'POST' },
+      ),
+    deleteEvent: (id: string) =>
+      request<{ deleted: number }>(`/payments/cakto/events/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      }),
+    deleteEvents: (input: {
+      ids?: string[]
+      all?: boolean
+      olderThanDays?: number
+      status?: string
+      event?: string
+      q?: string
+    }) =>
+      request<{ deleted: number }>('/payments/cakto/events/delete', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    mappings: () => request<CaktoMappingsResponse>('/payments/cakto/mappings'),
+    createMapping: (input: {
+      externalId: string
+      kind?: 'product' | 'offer'
+      label?: string
+      planCode: string
+    }) =>
+      request<CaktoMapping>('/payments/cakto/mappings', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+    updateMapping: (
+      id: string,
+      input: {
+        externalId?: string
+        kind?: 'product' | 'offer'
+        label?: string
+        planCode?: string
+        active?: boolean
+      },
+    ) =>
+      request<CaktoMapping>(`/payments/cakto/mappings/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      }),
+    deleteMapping: (id: string) =>
+      request<{ deleted: boolean; id: string }>(
+        `/payments/cakto/mappings/${encodeURIComponent(id)}`,
+        { method: 'DELETE' },
+      ),
   },
 }

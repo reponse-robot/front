@@ -4,7 +4,8 @@ Cliente HTTP central em `src/lib/api.ts`, tipado por `src/types.ts`. Todas as ch
 por um único `request<T>()` que:
 
 1. monta a URL `${VITE_API_URL ?? ''}/api/v1${path}` (em dev o Vite faz proxy de `/api` para
-   `http://localhost:2222` via `vite.config.ts`);
+   `http://localhost:2222` via `vite.config.ts`; em dev com túnel/gateway same-site, use
+   `VITE_API_URL` vazio e abra o front pela URL do túnel/gateway — ver §7);
 2. injeta `Content-Type: application/json` e `Authorization: Bearer <token>` quando há sessão;
 3. faz `fetch` com **`credentials: 'include'`** (necessário para o cookie `HttpOnly` de nonce do
    OAuth da Meta em `POST /social-accounts/oauth/start` cross-origin quando há `VITE_API_URL`;
@@ -67,12 +68,13 @@ logout e navega para `/login` — sessão expirada/bloqueada não deixa telas qu
 | `api.orders` | `mine`, `create`, `cancel`, `all`, `setStatus` |
 | `api.plan` | `access`, `resources`, `expire` |
 | `api.exports` | `capabilities`, `all` |
-| `api.webhooks` | `events` |
+| `api.cakto` | `status`, `processPending(limit?)`, `events(filters)`, `event(id)`, `retryEvent(id)`, `deleteEvent(id)`, `deleteEvents(input)`, `mappings`, `createMapping(input)`, `updateMapping(id, input)`, `deleteMapping(id)` |
 
 As respostas seguem os tipos de `src/types.ts` (`PlanAccess`, `PrivacySummary`, `QueueStats`,
 `WeeklySummary`, `ExportCapabilities`, `SocialAccount`, `AutomationRule`, `ShortLink`,
-`InteractionLog`, `Product`, `Order`, `WebhookEvent`, `AdminUser`, `OAuthStatus`,
-`OAuthCandidate`, `OAuthSession`, `OAuthCompleteResult` etc.).
+`InteractionLog`, `Product`, `Order`, `AdminUser`, `OAuthStatus`, `OAuthCandidate`,
+`OAuthSession`, `OAuthCompleteResult`, `CaktoEvent`, `CaktoEventsResponse`, `CaktoMapping`,
+`CaktoMappingsResponse`, `CaktoPaidPlanOption`, `CaktoStatus` etc.).
 
 ### OAuth da Meta no cliente
 
@@ -117,7 +119,7 @@ Convenções de chaves usadas pelas páginas:
 | `['activity', filters]` | Atividade |
 | `['catalog', 'plans']`, `['catalog', 'products']`, `['orders', 'mine']` | Planos/Loja |
 | `['users', 'privacy']`, `['notifications', 'weekly-summary']` | Configurações/Privacidade |
-| `['queue', 'stats']`, `['webhooks', 'events']` | Admin → Fila e webhooks |
+| `['queue', 'stats']`, `['cakto', 'status']`, `['cakto', 'events', filtros]`, `['cakto', 'mappings']` | Admin → Fila e webhooks (fila + Cakto) |
 | `['export', 'capabilities']` | Exportar |
 | `['oauth-status']`, `['oauth-session', sessionId]` | Accounts (OAuth da Meta; `oauth-status` com cache de 5 min, sessão sem cache) |
 
@@ -132,13 +134,31 @@ Erros de mutation viram `toast.error(error.message)` (sonner) ou mensagem inline
 4. `usePlanAccess` busca `GET /plan/access`; os guards de recurso e a sidebar usam esse resultado.
 5. `logout()` limpa `user` e `token` do store persistido e redireciona para `/login`.
 
-## 7. Proxy de desenvolvimento
+## 7. Proxy de desenvolvimento e túnel (API only)
 
 `vite.config.ts`:
 
 ```ts
-server: { proxy: { '/api': { target: 'http://localhost:2222', changeOrigin: true } } }
+server: { port: 5173, proxy: { '/api': { target: 'http://localhost:2222', changeOrigin: true } } }
 ```
 
-Assim, em dev, `VITE_API_URL` pode ficar vazio e o front chama `/api/v1/...` na mesma origem.
-O redirect de links curtos (`/r/:slug`) é servido pela API no domínio `SHORT_DOMAIN`.
+Assim, em dev, `VITE_API_URL` fica **vazio** no `.env.example` e o front chama `/api/v1/...` na
+mesma origem (o proxy do Vite encaminha `/api` para a API em `PORT`, padrão `2222`). O redirect
+de links curtos (`/r/:slug`) é servido pela API no domínio `SHORT_DOMAIN`.
+
+**Túnel cloudflared (somente API) + gateway same-site (opcional):**
+
+1. `npm run dev` na API (`2222`) e no FRONT (Vite `5173`).
+2. `npm run dev:gateway` na API — gateway local em `http://localhost:<GATEWAY_PORT>` (exemplo
+   configurável `3000`; `API_TARGET`/`FRONT_TARGET` opcionais). Encaminha `/api*` para a API e os
+   demais paths para o Vite, preservando headers/cookies/corpo cru/redirects/WebSocket.
+3. `npx cloudflared tunnel --url http://localhost:<GATEWAY_PORT>` gera a URL HTTPS
+   `https://xxxx.trycloudflare.com`; defina `PUBLIC_API_URL` no `.env` da API com essa URL (sem
+   barra final).
+4. Para OAuth em dev, abra o front pela URL do túnel (`https://xxxx.trycloudflare.com`): front e
+   API ficam no mesmo origin e o cookie `HttpOnly; SameSite=Lax` do nonce funciona. Abrir o front
+   em `http://localhost:5173` com a API no túnel é cross-site e o cookie não cruza — limitação de
+   dev, sem enfraquecer a segurança em produção. Webhooks não dependem de cookie.
+5. Reiniciar API/gateway ou trocar a URL efêmera não perde dados (MongoDB + `localStorage` do
+   origin): a sessão pendente continua em `tb_oauthSessions` até o TTL e os eventos/mapeamentos
+   Cakto ficam no banco.

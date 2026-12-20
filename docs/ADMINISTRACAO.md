@@ -39,8 +39,9 @@ Arquivo: `src/pages/Admin.tsx`.
   - **Planos**: CRUD, ativar/desativar, excluir/arquivar, benefícios, cota mensal, máximo de
     contas sociais e recursos.
   - **Fila e webhooks**: estatísticas da fila FIFO (`pending`, `processing`, `failed`,
-    `workerRunning`), botão **Processar lote agora** (`POST /queue/run`) e últimos eventos de
-    pagamento (`GET /webhooks/payments/events`).
+    `workerRunning`) e botão **Processar lote agora** (`POST /queue/run`); seção **Cakto** com
+    URL/configuração do webhook, mapeamento produto/oferta → plano pago e eventos (detalhes
+    abaixo).
 - Aviso no topo: admin tem todos os recursos, **exceto exportação**, que depende de o plano do
   admin ter “Exportação de dados”.
 
@@ -91,16 +92,52 @@ Regras de UI:
   lista mostra o status e o selo “E-mail pendente”.
 - Todos os campos de senha usam `PasswordInput`, com botão de olho para mostrar/ocultar.
 
-### Fila e webhooks
+### Fila e webhooks (Cakto)
 
+Arquivo `src/pages/Admin.tsx`, aba **Fila e webhooks** (`api.cakto.*`).
+
+**Fila FIFO:**
 - Cards: Pendentes, Processando, Falhas definitivas e Worker (Ativo/Parado). Em serverless o
   worker aparece parado — a dica orienta usar o cron `/queue/cron` ou o botão.
 - **Atualizar** refaz `GET /queue/stats` (e o react-query também atualiza a cada 15s enquanto a
   aba está aberta).
 - **Processar lote agora** chama `POST /queue/run { batches: 1 }` e mostra o total processado,
   falhas e recuperados.
-- Painel de eventos de pagamento: provedor, tipo, id do evento, status (Processado/Pendente) e
-  data/hora.
+
+**Webhook Cakto (status):**
+- Mostra a URL pública do webhook (`status.webhookUrl` = `PUBLIC_API_URL + caminho`, ou aviso para
+  definir `PUBLIC_API_URL`/`CAKTO_WEBHOOK_URL`), o caminho `POST /api/v1/payments/webhooks/cakto`,
+  badge configurado/sem `CAKTO_WEBHOOK_SECRET` (com aviso para configurar no `.env` — **segredos
+  nunca são exibidos**), fallback body secret, tolerância (s), retenção (dias) e contadores por
+  status (`counts`).
+- Botões **Atualizar** (status/eventos/mapeamentos) e **Processar pendentes**
+  (`POST /payments/cakto/process`, útil em serverless; também há **Reprocessar** por evento).
+- Erros de consulta mostram mensagem + **Tentar novamente** (`LoadError` inline).
+
+**Mapeamento de produtos/ofertas → planos (3 planos pagos):**
+- Formulário: `ID na Cakto` (`product.id` ou `offer.id`), `Tipo` (`Produto`/`Oferta`), `Rótulo`
+  (opcional) e `Plano concedido` — select com os planos pagos ativos retornados por
+  `GET /payments/cakto/mappings` (`criador`, `pro`, `agencia`; nunca `Free`). Botão adicionar/salvar
+  alterações e cancelar edição.
+- Lista: badge do tipo, ID, plano, status ativo/inativo, rótulo, `Switch` ativo/inativo, editar e
+  excluir (modal de confirmação).
+- Texto explica que o plano concedido vem sempre do mapeamento local — nunca do nome/valor pago —
+  que a oferta tem prioridade sobre o produto e que, sem mapeamento ativo, o evento fica como
+  **Falha (unmapped-product)** para revisão; após mapear, use **Reprocessar**.
+- Validação de UI: ID obrigatório e plano pago ativo selecionado; a API também valida e recusa
+  `free`/plano inexistente/inativo.
+
+**Eventos Cakto:**
+- Filtro por status (`Todos`, `Recebido`, `Processado`, `Falha`, `Ignorado`), busca por pedido,
+  e-mail, produto ou evento, paginação (20 por página com Anterior/Próxima e total/retenção).
+- Cada linha mostra: status (badge), evento, pedido, status do pedido, e-mail, produto/oferta,
+  valor, plano (ou `—`), tentativas, motivo/erro (`lastError`) e data/hora de recebimento.
+- Ações: **Ver payload** (abre modal com o payload sanitizado via `GET /events/:id`; aviso de que
+  não contém segredo/documento/telefone/endereço/cartão), **Reprocessar** (somente
+  `FAILED`/`RECEIVED`; chama `POST /events/:id/retry`, idempotente) e **Excluir**
+  (`DELETE /events/:id`). Botão **Atualizar**.
+- Erros de carregamento mostram mensagem + **Tentar novamente**; lista vazia diferencia filtros
+  ativos.
 
 ## 3. Gate de recursos
 
@@ -146,7 +183,10 @@ antes de decidir analytics/upsell.
 - `api.users.list/create/update/setStatus/setPassword/setPlan`
 - `api.users.me/updateMe/updatePassword/updatePreferences/privacy/myData/deleteMe`
 - `api.exports.capabilities/all`
-- `api.webhooks.events()`
+- `api.cakto.status()`, `api.cakto.processPending(limit?)`, `api.cakto.events(filters)`,
+  `api.cakto.event(id)`, `api.cakto.retryEvent(id)`, `api.cakto.deleteEvent(id)`,
+  `api.cakto.deleteEvents(input)`, `api.cakto.mappings()`, `api.cakto.createMapping(input)`,
+  `api.cakto.updateMapping(id, input)`, `api.cakto.deleteMapping(id)`
 - `api.queue.stats/run`
 - `api.socialAccounts.list/create/update/healthCheck/remove`, `api.socialAccounts.oauthStatus()`,
   `oauthStart()`, `oauthSession(id)`, `oauthComplete(id, keys)`, `oauthCancel(id)`
@@ -160,7 +200,9 @@ antes de decidir analytics/upsell.
 `exportData`), `PlanResources`, `PlanResourceLabels`, `Plan.resources/monthlyQuota/maxSocialAccounts`,
 `PlanAccess` (`billingPlan`, `isAdmin`, `expired`, cota, contas, `labels`), `AdminUser`,
 `ExportCapabilities.resources/formats`, `PrivacySummary` (`user`, `counts`, `stored`,
-`notStored`), `QueueStats`, `QueueRunResult`, `WeeklySummary`, `OAuthStatus`,
+`notStored`), `QueueStats`, `QueueRunResult`, `WeeklySummary`, `OAuthStatus`, `CaktoEvent`/`CaktoEventStatus`,
+`CaktoEventsResponse`, `CaktoMapping`/`CaktoMappingKind`, `CaktoMappingsResponse`,
+`CaktoPaidPlanOption`, `CaktoStatus`,
 `OAuthCandidate` (`id`/chave, `alreadyConnected`, `existingAccountId`, `available`),
 `OAuthSession` (`candidates`, `expiresAt`, `limit`, `currentCount`, `availableSlots`),
 `OAuthCompleteResult` (`connected`, `updated`).
@@ -180,6 +222,11 @@ antes de decidir analytics/upsell.
 - Usuário `type=admin` não paga e acessa todos os recursos, salvo exportação sem recurso.
 - Assinatura vencida: extras bloqueados, Free continua acessível.
 - Aba **Fila e webhooks** exibe contadores coerentes com `GET /queue/stats` e processa lote.
+- Cakto: status mostra URL pública e aviso quando `CAKTO_WEBHOOK_SECRET` não está configurado
+  (sem expor segredos); mapeamento permite criar/editar/ativar/desativar/excluir com select apenas
+  de planos pagos ativos (Criador/Pro/Agência, nunca Free); eventos filtram por status/busca,
+  paginam, mostram motivo de falha, abrem payload sanitizado, reprocessam `FAILED`/`RECEIVED` sem
+  duplicar concessão e excluem.
 - OAuth da Meta: com `enabled: false` em `GET /oauth/status` o botão principal fica desabilitado
   e o aviso indica a conexão manual; com a API configurada, o fluxo `/contas?oauth=<id>`
   seleciona contas até o limite, mostra badges “Já conectada”/“Indisponível”, trata

@@ -11,8 +11,8 @@ Zustand + Recharts**.
 
 ```bash
 npm install
-cp .env.example .env   # VITE_API_URL (em dev pode apontar para http://localhost:2222)
-npm run dev            # Vite em http://localhost:5173 com proxy /api -> localhost:2222
+cp .env.example .env   # VITE_API_URL vazio = mesma origem (/api)
+npm run dev            # Vite em http://localhost:5173 com proxy /api -> http://localhost:2222
 ```
 
 Scripts:
@@ -25,7 +25,10 @@ Scripts:
 | `npm run lint` | `tsc --noEmit` (verificação de tipos) |
 
 Configure `VITE_API_URL` com a URL pública da API em produção. Em desenvolvimento, deixe vazio
-ou aponte para `http://localhost:2222` — o proxy do Vite encaminha `/api` para a API.
+(o proxy do Vite encaminha `/api` para `http://localhost:2222`, porta `PORT` da API). Para testar
+OAuth/webhooks com a URL HTTPS do cloudflared, suba o gateway same-site da API
+(`npm run dev:gateway` na API; `npx cloudflared tunnel --url http://localhost:<GATEWAY_PORT>`) e
+abra o front pela URL do túnel — detalhes em `../API/docs/AMBIENTE_E_CONFIGURACAO.md`.
 
 ## Funcionalidades
 
@@ -52,7 +55,9 @@ ou aponte para `http://localhost:2222` — o proxy do Vite encaminha `/api` para
   (LGPD) e exclusão de conta.
 - **Gestão** (`/gestao`, admin): serviços, pedidos, usuários (senha manual ou gerada
   automaticamente com envio de credenciais por e-mail), planos (recursos, cota, contas) e
-  fila/webhooks.
+  fila/webhooks — incluindo status do webhook Cakto, mapeamento produto/oferta → plano pago
+  (Criador/Pro/Agência), eventos com filtro/busca/paginação, Reprocessar, payload sanitizado e
+  exclusão.
 - **Recuperação de senha**: link “Esqueci a senha” na tela de login envia token de uso único
   (1 hora), apagado atomicamente assim que a nova senha é definida.
 
@@ -81,7 +86,7 @@ e imagem Open Graph em `public/`. Detalhes em [`docs/DESIGN_SYSTEM.md`](docs/DES
 
 | Documento | Conteúdo |
 | --- | --- |
-| [`docs/ADMINISTRACAO.md`](docs/ADMINISTRACAO.md) | ambiente administrativo, planos, usuários, fila/webhooks, gate de recursos |
+| [`docs/ADMINISTRACAO.md`](docs/ADMINISTRACAO.md) | ambiente administrativo, planos, usuários, fila/webhooks e Cakto, gate de recursos |
 | [`docs/ROTAS_E_NAVEGACAO.md`](docs/ROTAS_E_NAVEGACAO.md) | rotas, guards, navegação e páginas |
 | [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) | tokens, componentes de UI, marca e acessibilidade |
 | [`docs/INTEGRACAO_API.md`](docs/INTEGRACAO_API.md) | cliente HTTP, erros, sessão, React Query |
