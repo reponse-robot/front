@@ -163,7 +163,7 @@ antes de decidir analytics/upsell.
 `notStored`), `QueueStats`, `QueueRunResult`, `WeeklySummary`, `OAuthStatus`,
 `OAuthCandidate` (`id`/chave, `alreadyConnected`, `existingAccountId`, `available`),
 `OAuthSession` (`candidates`, `expiresAt`, `limit`, `currentCount`, `availableSlots`),
-`OAuthCompleteResult` (`connected`, `updated`, `skipped`).
+`OAuthCompleteResult` (`connected`, `updated`).
 
 ## 7. Verificação
 
@@ -183,5 +183,8 @@ antes de decidir analytics/upsell.
 - OAuth da Meta: com `enabled: false` em `GET /oauth/status` o botão principal fica desabilitado
   e o aviso indica a conexão manual; com a API configurada, o fluxo `/contas?oauth=<id>`
   seleciona contas até o limite, mostra badges “Já conectada”/“Indisponível”, trata
-  `?oauth=empty`/`?oauth=error` com toast e limpa a query; cancelar remove a sessão.
+  `?oauth=empty`/`?oauth=error` com toast e limpa a query; cancelar remove a sessão. No limite
+  do plano (`atLimit`) o botão do OAuth continua habilitado para reconectar contas já
+  conectadas (apenas a conexão manual fica desabilitada); erros `5xx`/`404`/`410` no complete
+  fecham o modal e `400`/`403`/`409`/rede refazem a leitura da sessão para ajustar a seleção.
 - `tsc` e build sem erros.

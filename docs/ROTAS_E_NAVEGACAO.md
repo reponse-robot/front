@@ -106,13 +106,18 @@ Outros elementos do shell:
 ### Accounts (`/contas`)
 
 - **Conexão automática (principal)**: botão **“Conectar com Instagram/Facebook”** chama
-  `POST /social-accounts/oauth/start` e redireciona `window.location.href = url` para o diálogo
-  oficial da Meta. Fica desabilitado quando `atLimit`, durante o carregamento/redirecionamento
-  ou quando `GET /social-accounts/oauth/status` não confirma `enabled: true` (fail-closed). Erro
-  ao iniciar vira toast.
+  `POST /social-accounts/oauth/start` (com `credentials: 'include'`, para o navegador guardar o
+  cookie HttpOnly de nonce) e redireciona `window.location.href = url` para o diálogo oficial da
+  Meta. Fica desabilitado apenas durante o carregamento/redirecionamento ou quando
+  `GET /social-accounts/oauth/status` não confirma `enabled: true` (fail-closed); **não** é
+  desabilitado por `atLimit` — no limite o usuário ainda pode reconectar contas já conectadas
+  pelo OAuth (o modal limita novas seleções por `availableSlots`). Erro ao iniciar vira toast.
+- **Conexão manual no limite**: o botão/ação **“Conexão manual (avançado)”** continua
+  desabilitado quando `atLimit` (é usado para novas contas/token manual).
 - **OAuth indisponível**: se `oauth/status` retornar `enabled: false` (ex.: API sem
-  `META_APP_ID`/`META_APP_SECRET`), o botão principal fica desabilitado e a página mostra um
-  aviso discreto orientando usar a **“Conexão manual (avançado)”**, que continua funcionando.
+  `META_APP_ID`/`META_APP_SECRET` ou sem redirect HTTPS válido), o botão principal fica
+  desabilitado e a página mostra um aviso discreto orientando usar a **“Conexão manual
+  (avançado)”**, que continua funcionando.
 - **Retorno do callback** (`/contas?oauth=...`):
   - `?oauth=<sessionId>`: busca `GET /social-accounts/oauth/session/:id` e abre o modal de
     seleção **“Conectar contas com a Meta”** (lista com ícone Instagram/Facebook, nome,
@@ -123,11 +128,18 @@ Outros elementos do shell:
     `Admin sem limite` e a contagem de selecionadas; contas novas além do limite ficam
     desabilitadas e contas de outro usuário aparecem como “Indisponível”. O botão
     **“Conectar selecionadas (N)”** chama `POST .../oauth/session/:id/complete { keys }`, mostra
-    toasts de conectadas/reconectadas/ignoradas, limpa a query e invalida
-    `['social-accounts']`, `['dashboard']` e `['plan']`. **Cancelar** (ou fechar o modal) chama
-    `DELETE .../oauth/session/:id` e limpa a query. Erros `404`/`410` fecham o modal com aviso;
-    `403 ACCOUNT_LIMIT_REACHED`/`409` mantêm o modal aberto (a sessão é restaurada pela API)
-    para ajustar a seleção.
+    toasts de conectadas/reconectadas (a API retorna `{ connected, updated }`, sem `skipped`),
+    limpa a query e invalida `['social-accounts']`, `['dashboard']` e `['plan']`. **Cancelar**
+    (ou fechar o modal) chama `DELETE .../oauth/session/:id` e limpa a query.
+  - **Erros no complete**: `5xx`, `404` e `410` fecham o fluxo (`finishOAuth`) e mostram toast
+    amigável (5xx usa a mensagem genérica de erro momentâneo; a sessão provavelmente já foi
+    consumida). `400`, `403 ACCOUNT_LIMIT_REACHED`, `409 ACCOUNT_ALREADY_CONNECTED`/
+    `ACCOUNT_OPERATION_IN_PROGRESS` e falha de rede (`status 0`) mantêm o modal aberto e
+    **refazem `oauthSession(sessionId)`** para atualizar `available`/`availableSlots`; a
+    seleção atual é podada (contas que ficaram indisponíveis saem e contas novas além das vagas
+    são limitadas), permitindo ajustar e tentar de novo. `429` mantém o modal aberto para nova
+    tentativa. Se a releitura da sessão retornar `404`/`410`, o efeito de erro da sessão avisa e
+    limpa a query.
   - `?oauth=empty`: toast avisando que nenhuma conta do Instagram Professional/Página foi
     encontrada e limpeza da URL.
   - `?oauth=error&reason=...`: toast amigável conforme o motivo (`access_denied`,

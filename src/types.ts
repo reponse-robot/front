@@ -221,7 +221,6 @@ export interface OAuthSession {
 export interface OAuthCompleteResult {
   connected: SocialAccount[]
   updated: SocialAccount[]
-  skipped: Array<{ key: string; reason: string }>
 }
 
 export type TriggerType = 'COMMENT_KEYWORD' | 'COMMENT_ANY' | 'NEW_FOLLOWER'

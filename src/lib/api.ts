@@ -96,6 +96,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response
   try {
     response = await fetch(`${API_PREFIX}${path}`, {
+      // Necessário para o cookie HttpOnly de nonce do OAuth da Meta
+      // (POST /social-accounts/oauth/start cross-origin com VITE_API_URL).
+      credentials: 'include',
       ...init,
       headers: {
         'Content-Type': 'application/json',

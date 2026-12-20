@@ -231,25 +231,47 @@ export function Accounts() {
 
   // Pré-seleciona todas as contas disponíveis até o limite de vagas do plano;
   // contas já conectadas podem ser marcadas para reconexão sem consumir vaga.
+  // Se a sessão for refeita após 403/409/falha de rede, mantém a escolha válida
+  // (remove contas que ficaram indisponíveis e respeita as vagas atualizadas).
   useEffect(() => {
     if (!oauthSession) return
-    if (initializedSessionRef.current === oauthSession.id) return
-    initializedSessionRef.current = oauthSession.id
     const slots = oauthSession.availableSlots
-    let newSelected = 0
-    const defaults: string[] = []
-    for (const candidate of oauthSession.candidates) {
-      if (candidate.available === false) continue
-      if (candidate.alreadyConnected) {
-        defaults.push(candidate.id)
-        continue
+    const candidateById = new Map(oauthSession.candidates.map((candidate) => [candidate.id, candidate]))
+
+    if (initializedSessionRef.current !== oauthSession.id) {
+      initializedSessionRef.current = oauthSession.id
+      let newSelected = 0
+      const defaults: string[] = []
+      for (const candidate of oauthSession.candidates) {
+        if (candidate.available === false) continue
+        if (candidate.alreadyConnected) {
+          defaults.push(candidate.id)
+          continue
+        }
+        if (slots === null || newSelected < slots) {
+          defaults.push(candidate.id)
+          newSelected += 1
+        }
       }
-      if (slots === null || newSelected < slots) {
-        defaults.push(candidate.id)
-        newSelected += 1
-      }
+      setSelectedKeys(defaults)
+      return
     }
-    setSelectedKeys(defaults)
+
+    setSelectedKeys((current) => {
+      const next: string[] = []
+      let newCount = 0
+      for (const key of current) {
+        const candidate = candidateById.get(key)
+        if (!candidate || candidate.available === false) continue
+        if (!candidate.alreadyConnected) {
+          if (slots !== null && newCount >= slots) continue
+          newCount += 1
+        }
+        next.push(key)
+      }
+      const unchanged = next.length === current.length && next.every((key, index) => key === current[index])
+      return unchanged ? current : next
+    })
   }, [oauthSession])
 
   const oauthCandidates = oauthSession?.candidates ?? []
@@ -289,12 +311,7 @@ export function Accounts() {
       if (result.updated.length > 0) {
         toast.success(`${result.updated.length} conta(s) reconectada(s) e atualizada(s).`)
       }
-      if (result.skipped.length > 0) {
-        toast.warning(
-          `${result.skipped.length} conta(s) não puderam ser conectadas porque já pertencem a outra conta do Comentou.`,
-        )
-      }
-      if (result.connected.length === 0 && result.updated.length === 0 && result.skipped.length === 0) {
+      if (result.connected.length === 0 && result.updated.length === 0) {
         toast.info('Nenhuma conta foi alterada.')
       }
       finishOAuth()
@@ -303,9 +320,24 @@ export function Accounts() {
       void queryClient.invalidateQueries({ queryKey: ['plan'] })
     },
     onError: (error: Error) => {
+      if (!(error instanceof ApiError)) {
+        toast.error(DEFAULT_OAUTH_ERROR)
+        finishOAuth()
+        return
+      }
       toast.error(error.message)
-      // Sessão inexistente/expirada: não adianta manter o modal aberto.
-      if (error instanceof ApiError && (error.status === 404 || error.status === 410)) finishOAuth()
+      // 5xx (sessão provavelmente já consumida) e 404/410: encerra o fluxo.
+      if (error.status >= 500 || error.status === 404 || error.status === 410) {
+        finishOAuth()
+        return
+      }
+      // 400/403/409 e falha de rede (0): a sessão pode ter sido restaurada ou
+      // concluída no servidor — refaz a leitura para refletir available/slots
+      // (ou encerra com o aviso da sessão, se ela não existir mais).
+      if (error.status === 400 || error.status === 403 || error.status === 409 || error.status === 0) {
+        void sessionQuery.refetch()
+      }
+      // 429 e demais erros: mantém o modal aberto para nova tentativa.
     },
   })
 
@@ -457,12 +489,12 @@ export function Accounts() {
           <>
             <Button
               onClick={() => startOAuth.mutate()}
-              disabled={atLimit || !oauthEnabled || oauthStatusLoading || startOAuth.isPending}
+              disabled={!oauthEnabled || oauthStatusLoading || startOAuth.isPending}
               title={
                 oauthUnavailable
                   ? 'Conexão automática indisponível neste ambiente. Use a conexão manual (avançado).'
                   : atLimit
-                    ? 'Limite de contas do plano atingido'
+                    ? 'Limite de contas do plano atingido: reconecte contas já conectadas pela Meta'
                     : 'Autorizar contas na Meta'
               }
             >
@@ -531,7 +563,7 @@ export function Accounts() {
             action={
               <Button
                 onClick={() => startOAuth.mutate()}
-                disabled={atLimit || !oauthEnabled || oauthStatusLoading || startOAuth.isPending}
+                disabled={!oauthEnabled || oauthStatusLoading || startOAuth.isPending}
               >
                 <OAuthConnectLabel pending={startOAuth.isPending} />
               </Button>

@@ -6,7 +6,12 @@ por um único `request<T>()` que:
 1. monta a URL `${VITE_API_URL ?? ''}/api/v1${path}` (em dev o Vite faz proxy de `/api` para
    `http://localhost:2222` via `vite.config.ts`);
 2. injeta `Content-Type: application/json` e `Authorization: Bearer <token>` quando há sessão;
-3. faz `fetch`, interpreta o envelope `{ success, data }` / `{ success, message, code, … }`;
+3. faz `fetch` com **`credentials: 'include'`** (necessário para o cookie `HttpOnly` de nonce do
+   OAuth da Meta em `POST /social-accounts/oauth/start` cross-origin quando há `VITE_API_URL`;
+   a API responde CORS com `credentials: true` e o callback de origem já existente — front e
+   API devem ser same-site, ex.: `comentou.app.br` + `api.comentou.app.br` ou
+   `localhost:5173`/`localhost:2222` em dev), interpreta o envelope
+   `{ success, data }` / `{ success, message, code, … }`;
 4. lança `ApiError` com `status`, `code`, `details` e mensagem amigável.
 
 ## 1. Variáveis de ambiente do front
@@ -73,18 +78,28 @@ As respostas seguem os tipos de `src/types.ts` (`PlanAccess`, `PrivacySummary`, 
 
 - `oauthStatus()` → `GET /social-accounts/oauth/status` (`{ enabled, hasConfigId, missing? }`);
   a página `/contas` só habilita o botão principal quando `enabled === true`.
-- `oauthStart()` → `POST /social-accounts/oauth/start` (`{ url }`); o front redireciona
-  `window.location.href = url` para o diálogo da Meta (não abre popup).
+- `oauthStart()` → `POST /social-accounts/oauth/start` (`{ url }`); a API também envia
+  `Set-Cookie: comentou_oauth_nonce=...; HttpOnly; SameSite=Lax; Path=/api/v1/social-accounts/oauth; Max-Age=<TTL>`
+  (`Secure` em produção), armazenado pelo navegador porque o `request()` usa
+  `credentials: 'include'`. O front redireciona `window.location.href = url` para o diálogo da
+  Meta (não abre popup). O callback público exige esse cookie junto com o `state` e sempre o
+  apaga.
 - `oauthSession(id)` → `GET /social-accounts/oauth/session/:id`; candidatos sem tokens, com
   `alreadyConnected`, `existingAccountId`, `available` e informações de limite (`limit`,
   `currentCount`, `availableSlots`).
 - `oauthComplete(id, keys)` → `POST .../oauth/session/:id/complete` com `{ keys }` (chaves
-  `candidate.id`, ex. `INSTAGRAM:1784…`); retorna `{ connected, updated, skipped }` de contas
-  públicas.
+  `candidate.id`, ex. `INSTAGRAM:1784…`); retorna `{ connected, updated }` de contas públicas
+  (sem `skipped`; conflito/duplicidade falha a seleção inteira com `409` e rollback na API).
 - `oauthCancel(id)` → `DELETE .../oauth/session/:id`; chamado ao fechar/cancelar o modal.
 - Retornos do callback tratados pela página: `/contas?oauth=<sessionId>`,
   `/contas?oauth=empty` e `/contas?oauth=error&reason=<motivo>`; a query é sempre limpa com
   `setSearchParams(..., { replace: true })`.
+- Erros do `complete` na página `/contas`: `5xx`/`404`/`410` fecham o fluxo com toast
+  genérico; `400`/`403`/`409`/status `0` (rede) refazem `oauthSession(sessionId)` para atualizar
+  `available`/`availableSlots` e podar a seleção; `429` mantém o modal aberto para nova
+  tentativa. `ApiError` preserva `status` e `code` (`ACCOUNT_LIMIT_REACHED`,
+  `ACCOUNT_ALREADY_CONNECTED`, `ACCOUNT_OPERATION_IN_PROGRESS`, `OAUTH_SESSION_*`) para essa
+  decisão.
 
 ## 5. Dados no servidor (React Query)
 
