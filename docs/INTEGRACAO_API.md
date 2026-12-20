@@ -1,0 +1,110 @@
+# Integração com a API — Front
+
+Cliente HTTP central em `src/lib/api.ts`, tipado por `src/types.ts`. Todas as chamadas passam
+por um único `request<T>()` que:
+
+1. monta a URL `${VITE_API_URL ?? ''}/api/v1${path}` (em dev o Vite faz proxy de `/api` para
+   `http://localhost:2222` via `vite.config.ts`);
+2. injeta `Content-Type: application/json` e `Authorization: Bearer <token>` quando há sessão;
+3. faz `fetch`, interpreta o envelope `{ success, data }` / `{ success, message, code, … }`;
+4. lança `ApiError` com `status`, `code`, `details` e mensagem amigável.
+
+## 1. Variáveis de ambiente do front
+
+| Variável | Onde | Descrição |
+| --- | --- | --- |
+| `VITE_API_URL` | `.env` / Vercel | URL pública da API (ex.: `https://api.comentou.app.br`). Vazio = mesma origem (proxy dev / rewrite) |
+
+## 2. Sessão e armazenamento
+
+- `src/stores/auth.ts` (Zustand + `persist`): chave **`comentou.auth`** com `{ user, token }`.
+  Migra automaticamente sessões antigas de `kalisto.auth` e `orbesaldo.auth`.
+- `readToken()` em `api.ts` lê `comentou.auth.state.token` (com fallback para as chaves legadas).
+- `src/stores/theme.ts`: chave **`comentou.theme`** (`light`/`dark`), com migração de
+  `kalisto.theme` e preferência inicial do sistema (só grava quando o usuário alterna o tema).
+- `queryClient.clear()` é chamado em login, confirmação de e-mail, logout e exclusão de conta
+  para nunca reaproveitar dados de uma sessão anterior no mesmo navegador.
+- Nenhum token de rede social é guardado no navegador.
+
+## 3. Erros e mensagens
+
+`friendlyMessage(path, status, message)`:
+
+- `401` em `/auth/login` → “E-mail ou senha incorretos.”;
+- `5xx` → “Tivemos um problema momentâneo…”;
+- `401` em outras rotas → “Sua sessão expirou. Entre novamente.”;
+- usa a `message` da API quando existe e não parece técnica (regex bloqueia `fetch`, `network`,
+  `mongo`, `mongoose`, `undefined`, `null`, `stack`, `timeout` etc.);
+- fallbacks por status para 0/400/403/404/409/429.
+
+`ApiError` preserva `status`, `code` (ex.: `EMAIL_NOT_VERIFIED`, `PLAN_RESOURCE_REQUIRED`,
+`RATE_LIMITED`) e `details` (payload completo) para decisões específicas — por exemplo, o login
+usa `code` e `email` para exibir o botão de reenvio.
+
+Em qualquer `401` com token (exceto `/auth/login`), `request()` dispara o evento
+`comentou:unauthorized` na `window`; o `SessionBootstrap` limpa o cache do React Query, faz
+logout e navega para `/login` — sessão expirada/bloqueada não deixa telas quebradas.
+
+## 4. Grupos do cliente
+
+| Grupo | Métodos principais |
+| --- | --- |
+| `api.auth` | `register`, `login`, `verifyEmail`, `resendVerification`, `forgotPassword`, `resetPassword` |
+| `api.users` | `me`, `updateMe`, `updatePassword`, `updatePreferences`, `privacy`, `myData`, `deleteMe`, `list`, `create`, `update`, `setStatus`, `setPassword`, `setPlan` |
+| `api.socialAccounts` | `list`, `create`, `update`, `healthCheck`, `remove` |
+| `api.automations` | `list`, `create`, `update`, `toggle`, `remove` |
+| `api.links` | `list`, `create`, `update`, `remove`, `clicks` |
+| `api.activity` | `list(filters)` |
+| `api.dashboard` | `summary`, `analytics(days)` |
+| `api.queue` | `stats`, `run(batches)` |
+| `api.notifications` | `weeklySummary`, `sendWeeklySummary` |
+| `api.catalog` | `listPlans(all?)`, `createPlan`, `updatePlan`, `removePlan`, `products`, `product(slug)`, `createProduct`, `updateProduct`, `removeProduct` |
+| `api.orders` | `mine`, `create`, `cancel`, `all`, `setStatus` |
+| `api.plan` | `access`, `resources`, `expire` |
+| `api.exports` | `capabilities`, `all` |
+| `api.webhooks` | `events` |
+
+As respostas seguem os tipos de `src/types.ts` (`PlanAccess`, `PrivacySummary`, `QueueStats`,
+`WeeklySummary`, `ExportCapabilities`, `SocialAccount`, `AutomationRule`, `ShortLink`,
+`InteractionLog`, `Product`, `Order`, `WebhookEvent`, `AdminUser` etc.).
+
+## 5. Dados no servidor (React Query)
+
+`QueryClient` em `App.tsx`:
+
+- `staleTime: 30_000`, `retry: 1`, `refetchOnWindowFocus: false`.
+
+Convenções de chaves usadas pelas páginas:
+
+| Chave | Origem |
+| --- | --- |
+| `['plan', 'access']` | `usePlanAccess()` — cache de 60s |
+| `['dashboard', 'summary']`, `['dashboard', 'analytics', days]` | Dashboard |
+| `['automations']`, `['social-accounts']`, `['links']`, `['links', id, 'clicks']` | páginas de automação |
+| `['activity', filters]` | Atividade |
+| `['catalog', 'plans']`, `['catalog', 'products']`, `['orders', 'mine']` | Planos/Loja |
+| `['users', 'privacy']`, `['notifications', 'weekly-summary']` | Configurações/Privacidade |
+| `['queue', 'stats']`, `['webhooks', 'events']` | Admin → Fila e webhooks |
+| `['export', 'capabilities']` | Exportar |
+
+Mutations invalidam as chaves relacionadas via `queryClient.invalidateQueries` após sucesso.
+Erros de mutation viram `toast.error(error.message)` (sonner) ou mensagem inline no formulário.
+
+## 6. Fluxo de autenticação no front
+
+1. `Login`/`Register`/`ValidateEmail` chamam a API e, em sucesso, `setSession({ user, token })`.
+2. `SessionBootstrap` relê `GET /users/me` a cada mudança de token; `401`/`403` → `logout()`.
+3. Rotas internas exigem token (`RequireAuth`). `403` de conta bloqueada derruba a sessão.
+4. `usePlanAccess` busca `GET /plan/access`; os guards de recurso e a sidebar usam esse resultado.
+5. `logout()` limpa `user` e `token` do store persistido e redireciona para `/login`.
+
+## 7. Proxy de desenvolvimento
+
+`vite.config.ts`:
+
+```ts
+server: { proxy: { '/api': { target: 'http://localhost:2222', changeOrigin: true } } }
+```
+
+Assim, em dev, `VITE_API_URL` pode ficar vazio e o front chama `/api/v1/...` na mesma origem.
+O redirect de links curtos (`/r/:slug`) é servido pela API no domínio `SHORT_DOMAIN`.

@@ -1,0 +1,331 @@
+import type {
+  ActivityResponse,
+  AdminUser,
+  AuthSession,
+  AutomationInput,
+  AutomationRule,
+  DashboardAnalytics,
+  DashboardSummary,
+  ExportBundle,
+  ExportCapabilities,
+  LinkClicksResponse,
+  Order,
+  OrderStatus,
+  Plan,
+  PlanAccess,
+  PlanResourceLabels,
+  PrivacySummary,
+  Product,
+  ProductType,
+  QueueRunResult,
+  QueueStats,
+  RegisterResult,
+  ShortLink,
+  SocialAccount,
+  SocialAccountInput,
+  User,
+  WebhookEvent,
+  WeeklySummary,
+} from '@/types'
+
+const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? ''
+const API_PREFIX = `${BASE_URL}/api/v1`
+
+export class ApiError extends Error {
+  status: number
+  code?: string
+  details: Record<string, unknown>
+
+  constructor(message: string, status: number, payload?: Envelope<unknown>) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = typeof payload?.code === 'string' ? payload.code : undefined
+    this.details = payload && typeof payload === 'object' ? { ...payload } : {}
+  }
+}
+
+function readToken(): string | null {
+  try {
+    const raw =
+      localStorage.getItem('comentou.auth') ??
+      localStorage.getItem('kalisto.auth') ??
+      localStorage.getItem('orbesaldo.auth')
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as { state?: { token?: string | null } }
+    return parsed.state?.token ?? null
+  } catch {
+    return null
+  }
+}
+
+interface Envelope<T> {
+  success: boolean
+  data?: T
+  message?: string
+  code?: string
+  email?: string
+  [key: string]: unknown
+}
+
+// Nunca expor mensagens técnicas do navegador/servidor para o usuário final.
+const TECHNICAL = /\b(fetch|network|econn|enotfound|etimedout|timeout|mongo|mongoose|undefined|null|typeerror|stack|socket|xhr|abort)\b/i
+
+function friendlyMessage(path: string, status: number, message?: string): string {
+  if (status === 401 && path === '/auth/login') return 'E-mail ou senha incorretos.'
+  if (status >= 500) return 'Tivemos um problema momentâneo. Tente de novo em instantes.'
+  if (status === 401) return 'Sua sessão expirou. Entre novamente.'
+  if (message && message.trim() && !TECHNICAL.test(message)) return message.trim()
+
+  if (status === 0) return 'Falha na conexão. Verifique sua internet e tente novamente.'
+  if (status === 400) return 'Confira os dados informados e tente novamente.'
+  if (status === 403) return 'Você não tem permissão para esta ação.'
+  if (status === 404) return 'Não encontramos o que você procura.'
+  if (status === 409) return 'Esse registro já existe.'
+  if (status === 429) return 'Muitas tentativas. Aguarde um instante e tente novamente.'
+  return 'Não foi possível concluir a solicitação.'
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = readToken()
+
+  let response: Response
+  try {
+    response = await fetch(`${API_PREFIX}${path}`, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(init.headers ?? {}),
+      },
+    })
+  } catch {
+    throw new ApiError(friendlyMessage(path, 0), 0)
+  }
+
+  const payload = (await response.json().catch(() => null)) as Envelope<T> | null
+
+  if (!response.ok || !payload?.success) {
+    // Token expirado/bloqueado no meio da navegação: o App escuta este evento,
+    // limpa o cache do React Query e redireciona para /login.
+    if (
+      response.status === 401 &&
+      token &&
+      path !== '/auth/login' &&
+      typeof window !== 'undefined'
+    ) {
+      window.dispatchEvent(new Event('comentou:unauthorized'))
+    }
+    throw new ApiError(friendlyMessage(path, response.status, payload?.message), response.status, payload ?? undefined)
+  }
+
+  return payload.data as T
+}
+
+function query(params: Record<string, string | number | boolean | undefined | null>): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === '') continue
+    search.set(key, String(value))
+  }
+  const encoded = search.toString()
+  return encoded ? `?${encoded}` : ''
+}
+
+export interface ActivityFilters {
+  status?: string
+  automationId?: string
+  socialAccountId?: string
+  platform?: string
+  limit?: number
+  offset?: number
+}
+
+export const api = {
+  auth: {
+    register: (input: { name: string; email: string; password: string }) =>
+      request<RegisterResult>('/auth/register', { method: 'POST', body: JSON.stringify(input) }),
+    login: (input: { email: string; password: string }) =>
+      request<AuthSession>('/auth/login', { method: 'POST', body: JSON.stringify(input) }),
+    verifyEmail: (token: string) =>
+      request<AuthSession>('/auth/verify-email', { method: 'POST', body: JSON.stringify({ token }) }),
+    resendVerification: (email: string) =>
+      request<{ message: string; verificationUrl: string | null }>('/auth/resend-verification', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }),
+    forgotPassword: (email: string) =>
+      request<{ message: string; resetUrl: string | null }>('/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      }),
+    resetPassword: (input: { token: string; password: string }) =>
+      request<{ message: string }>('/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      }),
+  },
+
+  users: {
+    me: () => request<User>('/users/me'),
+    updateMe: (input: { name: string }) =>
+      request<User>('/users/me', { method: 'PUT', body: JSON.stringify(input) }),
+    updatePassword: (input: { currentPassword: string; newPassword: string }) =>
+      request<{ message: string }>('/users/me/password', {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      }),
+    deleteMe: () => request<{ message: string }>('/users/me', { method: 'DELETE' }),
+    updatePreferences: (input: { weeklyEmailEnabled?: boolean }) =>
+      request<User>('/users/me/preferences', { method: 'PUT', body: JSON.stringify(input) }),
+    privacy: () => request<PrivacySummary>('/users/me/privacy'),
+    myData: () => request<ExportBundle>('/users/me/data'),
+    list: () => request<AdminUser[]>('/users'),
+    create: (input: {
+      name: string
+      email: string
+      password: string
+      type: 'user' | 'admin'
+      plan: string
+      status: 'active' | 'inactive' | 'blocked'
+    }) => request<AdminUser>('/users', { method: 'POST', body: JSON.stringify(input) }),
+    update: (
+      id: string,
+      input: {
+        name?: string
+        email?: string
+        password?: string
+        type?: 'user' | 'admin'
+        plan?: string
+        status?: 'active' | 'inactive' | 'blocked'
+      },
+    ) => request<AdminUser>(`/users/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+    setStatus: (id: string, status: 'active' | 'inactive' | 'blocked') =>
+      request<AdminUser>(`/users/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+    setPassword: (id: string, newPassword: string) =>
+      request<{ message: string }>(`/users/${id}/password`, {
+        method: 'PATCH',
+        body: JSON.stringify({ newPassword }),
+      }),
+    setPlan: (id: string, plan: string) =>
+      request<User>(`/users/${id}/plan`, { method: 'PATCH', body: JSON.stringify({ plan }) }),
+  },
+
+  socialAccounts: {
+    list: () => request<SocialAccount[]>('/social-accounts'),
+    create: (input: SocialAccountInput) =>
+      request<SocialAccount>('/social-accounts', { method: 'POST', body: JSON.stringify(input) }),
+    update: (id: string, input: Partial<SocialAccountInput>) =>
+      request<SocialAccount>(`/social-accounts/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+    healthCheck: (id: string) =>
+      request<{ account: SocialAccount; ok: boolean; detail: string }>(
+        `/social-accounts/${id}/health-check`,
+        { method: 'POST' },
+      ),
+    remove: (id: string) =>
+      request<{ id: string; removed: boolean }>(`/social-accounts/${id}`, { method: 'DELETE' }),
+  },
+
+  automations: {
+    list: () => request<AutomationRule[]>('/automations'),
+    create: (input: AutomationInput) =>
+      request<AutomationRule>('/automations', { method: 'POST', body: JSON.stringify(input) }),
+    update: (id: string, input: Partial<AutomationInput>) =>
+      request<AutomationRule>(`/automations/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+    toggle: (id: string, isActive: boolean) =>
+      request<AutomationRule>(`/automations/${id}/toggle`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isActive }),
+      }),
+    remove: (id: string) =>
+      request<{ id: string; removed: boolean }>(`/automations/${id}`, { method: 'DELETE' }),
+  },
+
+  links: {
+    list: () => request<ShortLink[]>('/links'),
+    create: (input: { targetUrl: string; title?: string; slug?: string }) =>
+      request<ShortLink>('/links', { method: 'POST', body: JSON.stringify(input) }),
+    update: (id: string, input: { targetUrl?: string; title?: string; slug?: string }) =>
+      request<ShortLink>(`/links/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+    remove: (id: string) => request<{ id: string; removed: boolean }>(`/links/${id}`, { method: 'DELETE' }),
+    clicks: (id: string) => request<LinkClicksResponse>(`/links/${id}/clicks`),
+  },
+
+  activity: {
+    list: (filters: ActivityFilters = {}) =>
+      request<ActivityResponse>(`/activity${query({ ...filters })}`),
+  },
+
+  dashboard: {
+    summary: () => request<DashboardSummary>('/dashboard/summary'),
+    analytics: (days = 30) => request<DashboardAnalytics>(`/dashboard/analytics${query({ days })}`),
+  },
+
+  queue: {
+    stats: () => request<QueueStats>('/queue/stats'),
+    run: (batches = 1) =>
+      request<QueueRunResult>('/queue/run', { method: 'POST', body: JSON.stringify({ batches }) }),
+  },
+
+  notifications: {
+    weeklySummary: () => request<WeeklySummary>('/notifications/weekly-summary'),
+    sendWeeklySummary: () =>
+      request<{ delivered: boolean; skipped: boolean; summary: WeeklySummary }>(
+        '/notifications/weekly-summary',
+        { method: 'POST' },
+      ),
+  },
+
+  catalog: {
+    plans: (includeInactive = false) =>
+      request<Plan[]>(`/catalog/plans${includeInactive ? '?all=1' : ''}`),
+    createPlan: (input: Partial<Plan> & { name: string }) =>
+      request<Plan>('/catalog/plans', { method: 'POST', body: JSON.stringify(input) }),
+    updatePlan: (id: string, input: Partial<Plan>) =>
+      request<Plan>(`/catalog/plans/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+    removePlan: (id: string) =>
+      request<{ id: string; removed?: boolean; archived?: boolean; users?: number }>(
+        `/catalog/plans/${id}`,
+        { method: 'DELETE' },
+      ),
+    products: (type?: string) => request<Product[]>(`/catalog/products${query({ type })}`),
+    product: (slug: string) => request<Product>(`/catalog/products/${slug}`),
+    createProduct: (input: Partial<Product> & { title: string; type: ProductType; price: number }) =>
+      request<Product>('/catalog/products', { method: 'POST', body: JSON.stringify(input) }),
+    updateProduct: (id: string, input: Partial<Product>) =>
+      request<Product>(`/catalog/products/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
+    removeProduct: (id: string) =>
+      request<{ id: string; removed?: boolean; archived?: boolean }>(`/catalog/products/${id}`, {
+        method: 'DELETE',
+      }),
+  },
+
+  orders: {
+    mine: () => request<Order[]>('/orders'),
+    create: (productId: string) =>
+      request<Order>('/orders', { method: 'POST', body: JSON.stringify({ productId }) }),
+    cancel: (id: string) => request<Order>(`/orders/${id}/cancel`, { method: 'PATCH' }),
+    all: (status?: string) => request<Order[]>(`/orders/admin/all${query({ status })}`),
+    setStatus: (id: string, status: OrderStatus) =>
+      request<Order>(`/orders/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  },
+
+  plan: {
+    resources: () => request<PlanResourceLabels>('/plan/resources'),
+    access: () => request<PlanAccess>('/plan/access'),
+    expire: () =>
+      request<{ checked: number; downgraded: number; skippedAdmin: number; skippedManual: number }>(
+        '/plan/expire',
+        { method: 'POST' },
+      ),
+  },
+
+  exports: {
+    capabilities: () => request<ExportCapabilities>('/export/capabilities'),
+    all: () => request<ExportBundle>('/export/all'),
+  },
+
+  webhooks: {
+    events: () => request<WebhookEvent[]>('/webhooks/payments/events'),
+  },
+}

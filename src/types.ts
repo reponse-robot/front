@@ -1,0 +1,398 @@
+export type UserType = 'user' | 'admin'
+/** @deprecated use UserType */
+export type Role = UserType
+
+export type UserStatus = 'active' | 'inactive' | 'blocked'
+
+export interface User {
+  id: string
+  name: string
+  email: string
+  type: UserType
+  /** Espelho legado de sessões antigas. */
+  role?: UserType
+  plan: string
+  emailVerified?: boolean
+  status?: UserStatus
+  weeklyEmailEnabled?: boolean
+  manualAccess?: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface AuthSession {
+  token: string
+  user: User
+}
+
+export interface RegisterResult {
+  user: User
+  message: string
+  verificationSent: boolean
+  /** Só em desenvolvimento, quando não há provedor de e-mail configurado. */
+  verificationUrl: string | null
+}
+
+export type PlanResource =
+  | 'automations'
+  | 'socialAccounts'
+  | 'shortLinks'
+  | 'analytics'
+  | 'tiktokBeta'
+  | 'store'
+  | 'exportData'
+
+export type PlanResources = Record<PlanResource, boolean>
+export type PlanResourceLabels = Record<PlanResource, string>
+
+export interface Plan {
+  id: string
+  code: string
+  name: string
+  tagline: string
+  priceMonthly: number
+  features: string[]
+  resources: PlanResources
+  monthlyQuota: number
+  maxSocialAccounts: number
+  highlight: boolean
+  active: boolean
+  position: number
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface PlanAccess {
+  plan: string
+  billingPlan: string
+  planName: string | null
+  isPaid: boolean
+  isAdmin: boolean
+  expired: boolean
+  resources: PlanResources
+  canExport: boolean
+  source: 'default' | 'admin' | 'webhook' | 'unknown'
+  subscriptionStatus: string | null
+  currentPeriodEnd: string | null
+  monthlyQuota: number
+  monthlyActionsUsed: number
+  monthlyActionsRemaining: number
+  maxSocialAccounts: number
+}
+
+export type ProductType = 'course' | 'orientation' | 'mentorship' | 'consulting'
+
+export interface Product {
+  id: string
+  type: ProductType
+  slug: string
+  title: string
+  summary: string
+  description: string | null
+  price: number
+  compareAtPrice: number | null
+  durationLabel: string | null
+  formatLabel: string | null
+  includes: string[]
+  accessUrl: string | null
+  featured: boolean
+  active: boolean
+  createdAt: string
+  updatedAt?: string
+}
+
+export type OrderStatus = 'pending' | 'paid' | 'canceled' | 'refunded'
+
+export interface Order {
+  id: string
+  userId: string
+  productId: string
+  productTitle: string
+  productType: ProductType
+  amount: number
+  status: OrderStatus
+  paymentMethod: string | null
+  paymentRef: string | null
+  paidAt: string | null
+  createdAt: string
+  userName?: string | null
+  userEmail?: string | null
+}
+
+export interface AdminUser extends User {
+  status: UserStatus
+  emailVerified?: boolean
+  createdAt: string
+  updatedAt?: string
+}
+
+export interface WebhookEvent {
+  id: string
+  provider: string
+  providerEventId: string
+  type: string
+  email: string | null
+  plan: string | null
+  payload: Record<string, unknown> | null
+  processedAt: string | null
+  error: string | null
+  createdAt: string
+}
+
+export type SocialPlatform = 'INSTAGRAM' | 'FACEBOOK' | 'TIKTOK'
+export type AccountHealthStatus = 'connected' | 'needs_reconnect' | 'error'
+
+export interface SocialAccount {
+  id: string
+  platform: SocialPlatform
+  externalId: string
+  username: string
+  isActive: boolean
+  healthStatus: AccountHealthStatus
+  lastCheckedAt: string | null
+  lastError: string | null
+  lastWebhookAt: string | null
+  tokenExpiresAt: string | null
+  hasRefreshToken: boolean
+  metadata: Record<string, unknown>
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SocialAccountInput {
+  platform: SocialPlatform
+  externalId: string
+  username: string
+  accessToken?: string
+  refreshToken?: string | null
+  tokenExpiresAt?: string | null
+  metadata?: Record<string, unknown>
+  isActive?: boolean
+}
+
+export type TriggerType = 'COMMENT_KEYWORD' | 'COMMENT_ANY' | 'NEW_FOLLOWER'
+export type ActionChannel = 'PUBLIC_REPLY' | 'DIRECT_MESSAGE' | 'BOTH'
+
+export interface AutomationRule {
+  id: string
+  userId: string
+  socialAccountId: string
+  name: string
+  postExternalId: string | null
+  triggerType: TriggerType
+  keywords: string[]
+  actionChannel: ActionChannel
+  publicTemplates: string[]
+  dmTemplates: string[]
+  shortLinkId: string | null
+  cooldownMinutes: number
+  isActive: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AutomationInput {
+  name: string
+  socialAccountId: string
+  postExternalId?: string | null
+  triggerType: TriggerType
+  keywords: string[]
+  actionChannel: ActionChannel
+  publicTemplates: string[]
+  dmTemplates: string[]
+  shortLinkId?: string | null
+  cooldownMinutes: number
+  isActive?: boolean
+}
+
+export interface ShortLink {
+  id: string
+  userId: string
+  slug: string
+  title: string
+  targetUrl: string
+  totalClicks: number
+  clicks7d?: number
+  lastClickAt: string | null
+  shortUrl: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface LinkClick {
+  id: string
+  linkId: string
+  userId: string
+  slug: string
+  ipHash: string | null
+  userAgent: string | null
+  referer: string | null
+  clickedAt: string
+}
+
+export interface LinkClicksResponse {
+  link: ShortLink
+  totalClicks: number
+  uniqueVisitors: number
+  clicks: LinkClick[]
+}
+
+export type InteractionStatus = 'SENT' | 'SKIPPED_COOLDOWN' | 'SKIPPED_QUOTA' | 'FAILED'
+
+export interface InteractionLog {
+  id: string
+  userId: string
+  automationId: string
+  automationName?: string
+  socialAccountId: string
+  accountLabel?: string | null
+  platform: SocialPlatform
+  externalEventId: string
+  externalUserId: string
+  externalPostId: string | null
+  externalCommentId: string | null
+  commentText: string | null
+  replySent: string | null
+  dmSent: string | null
+  status: InteractionStatus
+  error: string | null
+  rawContext: Record<string, unknown> | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ActivityResponse {
+  items: InteractionLog[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export interface DashboardSummary {
+  plan: {
+    plan: string
+    billingPlan: string
+    planName: string | null
+    isPaid: boolean
+    isAdmin: boolean
+    expired: boolean
+    source: string
+    subscriptionStatus: string | null
+    currentPeriodEnd: string | null
+    maxSocialAccounts: number
+    resources: PlanResources
+    canExport: boolean
+  }
+  quota: {
+    periodKey: string
+    monthlyQuota: number
+    used: number
+    remaining: number
+    percent: number
+  }
+  counts: {
+    socialAccounts: number
+    activeSocialAccounts: number
+    automations: number
+    activeAutomations: number
+    shortLinks: number
+  }
+  interactions: {
+    today: number
+    week: number
+    month: number
+    skippedMonth: number
+    failedMonth: number
+    total: number
+  }
+  clicks: {
+    week: number
+    month: number
+    total: number
+  }
+  generatedAt: string
+}
+
+export interface DashboardAnalytics {
+  period: { days: number; from: string; to: string }
+  daily: Array<{ date: string; sent: number; skipped: number; failed: number; clicks: number }>
+  byAutomation: Array<{ automationId: string; name: string; sent: number; total: number }>
+  byPlatform: Array<{ platform: SocialPlatform; sent: number; total: number }>
+  byLink: Array<{ linkId: string; title: string; slug: string; clicks: number }>
+  statusTotals: Record<string, number>
+}
+
+export interface WeeklySummary {
+  weekInteractions: number
+  weekClicks: number
+  quotaUsed: number
+  quotaTotal: number
+  quotaPercent: number
+  topAutomation: { name: string; count: number } | null
+}
+
+export interface QueueStats {
+  pending: number
+  processing: number
+  failed: number
+  workerRunning: boolean
+}
+
+export interface QueueRunResult {
+  recovered: number
+  cycles: Array<{ claimed: number; processed: number; failed: number }>
+}
+
+export interface ExportBundle {
+  generatedAt: string
+  user: {
+    id: string
+    name: string
+    email: string
+    type: string
+    role: string
+    plan: string
+    createdAt: string
+  }
+  socialAccounts: Array<Record<string, unknown>>
+  automationRules: Array<Record<string, unknown>>
+  shortLinks: Array<Record<string, unknown>>
+  linkClicks: Array<Record<string, unknown>>
+  interactionLogs: Array<Record<string, unknown>>
+  usagePeriods: Array<Record<string, unknown>>
+  orders: Array<Record<string, unknown>>
+  subscription: Record<string, unknown> | null
+}
+
+export interface ExportCapabilities {
+  plan: string
+  billingPlan: string
+  planName: string | null
+  isPaid: boolean
+  isAdmin: boolean
+  expired: boolean
+  canExport: boolean
+  resources: PlanResources
+  formats: string[]
+  requiredPlans: string[]
+  subscriptionStatus: string | null
+  currentPeriodEnd: string | null
+}
+
+export interface PrivacySummary {
+  user?: { name: string; email: string; plan: string; createdAt: string }
+  counts?: {
+    socialAccounts: number
+    automations: number
+    shortLinks: number
+    linkClicks: number
+    interactions: number
+    logs: number
+  }
+  stored?: string[]
+  notStored?: string[]
+  plan?: string
+  planName?: string
+  totals?: Record<string, number>
+  [key: string]: unknown
+}

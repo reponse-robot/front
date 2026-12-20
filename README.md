@@ -1,0 +1,108 @@
+# Comentou — Front
+
+> **Comentou, chegou na DM.** Painel do Comentou: automações de comentário → DM para Instagram
+> e Facebook, contas conectadas, links curtos com rastreamento, loja de serviços, planos,
+> exportação e administração.
+
+Stack: **React 19 + Vite 6 + TypeScript + Tailwind CSS + React Router 7 + TanStack Query +
+Zustand + Recharts**.
+
+## Como rodar
+
+```bash
+npm install
+cp .env.example .env   # VITE_API_URL (em dev pode apontar para http://localhost:2222)
+npm run dev            # Vite em http://localhost:5173 com proxy /api -> localhost:2222
+```
+
+Scripts:
+
+| Script | O que faz |
+| --- | --- |
+| `npm run dev` | servidor de desenvolvimento Vite |
+| `npm run build` | `tsc --noEmit && vite build` |
+| `npm run preview` | pré-visualização do build |
+| `npm run lint` | `tsc --noEmit` (verificação de tipos) |
+
+Configure `VITE_API_URL` com a URL pública da API em produção. Em desenvolvimento, deixe vazio
+ou aponte para `http://localhost:2222` — o proxy do Vite encaminha `/api` para a API.
+
+## Funcionalidades
+
+- **Painel** (`/`): resumo, cota mensal de DMs, KPIs, onboarding, gráficos (recurso `analytics`)
+  e atividade recente.
+- **Automações** (`/automacoes`): regras por conta social, gatilho por palavra-chave ou qualquer
+  comentário, canal (resposta pública, DM ou ambos), templates com spintax, link rastreável,
+  cooldown e ativação.
+- **Contas conectadas** (`/contas`): Instagram e Facebook com tokens criptografados na API
+  (AES-256-GCM), health check, status de webhook; TikTok como beta no roadmap.
+- **Links curtos** (`/links`): criação de slugs, cópia da URL, estatísticas de cliques e
+  visitantes únicos.
+- **Atividade** (`/atividade`): histórico filtrável e paginado com detalhes de cada interação;
+  exportação CSV da página para planos com `exportData`.
+- **Loja de serviços** (`/loja`): serviços (cursos, orientações, acompanhamentos, consultorias),
+  pedidos e planos.
+- **Meu plano** (`/planos`): plano atual, cota, comparação de recursos e histórico.
+- **Exportar dados** (`/exportar`): PDF, CSV e XLSX gerados no navegador (planos Criador, Pro e
+  Agência; admin só exporta se o plano dele tiver `exportData`).
+- **Configurações** (`/configuracoes`): perfil, senha, resumo semanal por e-mail, privacidade
+  (LGPD) e exclusão de conta.
+- **Gestão** (`/gestao`, admin): serviços, pedidos, usuários, planos (recursos, cota, contas) e
+  fila/webhooks.
+
+## Rotas
+
+| Rota | Acesso |
+| --- | --- |
+| `/login`, `/cadastro`, `/esqueci-senha`, `/redefinir-senha`, `/validate`, `/privacidade` | público |
+| `/`, `/atividade`, `/planos`, `/configuracoes` | autenticado |
+| `/automacoes` | recurso `automations` |
+| `/contas` | recurso `socialAccounts` |
+| `/links` | recurso `shortLinks` |
+| `/loja` | recurso `store` |
+| `/exportar` | recurso `exportData` |
+| `/gestao` | admin |
+
+Detalhes em [`docs/ROTAS_E_NAVEGACAO.md`](docs/ROTAS_E_NAVEGACAO.md).
+
+## Identidade visual
+
+Marca **Comentou** com gradiente rosa (`#d91a70`) → violeta (`#7c3aed`) → laranja (`#f97316`),
+tema claro/escuro e tokens em `tailwind.config.ts` / `src/styles/globals.css`. Ícones PWA, favicon
+e imagem Open Graph em `public/`. Detalhes em [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md).
+
+## Documentação
+
+| Documento | Conteúdo |
+| --- | --- |
+| [`docs/ADMINISTRACAO.md`](docs/ADMINISTRACAO.md) | ambiente administrativo, planos, usuários, fila/webhooks, gate de recursos |
+| [`docs/ROTAS_E_NAVEGACAO.md`](docs/ROTAS_E_NAVEGACAO.md) | rotas, guards, navegação e páginas |
+| [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) | tokens, componentes de UI, marca e acessibilidade |
+| [`docs/INTEGRACAO_API.md`](docs/INTEGRACAO_API.md) | cliente HTTP, erros, sessão, React Query |
+| [`docs/COMPONENTES_E_ESTADO.md`](docs/COMPONENTES_E_ESTADO.md) | componentes, stores, utilitários e PWA |
+| [`docs/EXPORTACAO.md`](docs/EXPORTACAO.md) | geração de PDF/CSV/XLSX e regras de acesso |
+
+Regras de projeto e decisões transversais ficam em [`../docs/`](../docs/). A documentação
+completa da API está em [`../API/docs/`](../API/docs/).
+
+## Estrutura
+
+```
+FRONT/
+├── public/               favicon, ícones PWA, og-image, manifest, service worker
+├── src/
+│   ├── components/       ui.tsx, AppShell, AuthLayout, Logo, PlanGate, PrivacySeal
+│   ├── hooks/            usePlanAccess
+│   ├── lib/              api, catalog, exportBundle, format, utils
+│   ├── pages/            Dashboard, Automations, Accounts, Links, Activity, Plans, Store,
+│   │                     Export, Settings, Admin, Privacy, Login, Register, …
+│   ├── stores/           auth, theme
+│   ├── styles/           globals.css
+│   ├── App.tsx           rotas + providers
+│   ├── main.tsx          bootstrap + PWA
+│   └── types.ts          contratos de domínio
+├── docs/                 documentação do front
+├── tailwind.config.ts
+├── vite.config.ts
+└── vercel.json
+```
