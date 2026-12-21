@@ -12,6 +12,7 @@ import {
   Pencil,
   RefreshCw,
   Trash2,
+  Webhook,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, ApiError } from '@/lib/api'
@@ -128,6 +129,7 @@ export function Accounts() {
   const [formError, setFormError] = useState('')
   const [deleting, setDeleting] = useState<SocialAccount | null>(null)
   const [checkingId, setCheckingId] = useState<string | null>(null)
+  const [subscribingId, setSubscribingId] = useState<string | null>(null)
 
   const accountsQuery = useQuery({ queryKey: ['social-accounts'], queryFn: api.socialAccounts.list })
   const accounts = accountsQuery.data ?? []
@@ -436,6 +438,25 @@ export function Accounts() {
     }
   }
 
+  async function subscribeWebhook(account: SocialAccount) {
+    setSubscribingId(account.id)
+    try {
+      const result = await api.socialAccounts.subscribeWebhook(account.id)
+      toast.success(
+        result.ok
+          ? `Webhook reinscrito${result.detail ? ` — ${result.detail}` : '.'}`
+          : 'Inscrição em webhooks atualizada.',
+      )
+      void queryClient.invalidateQueries({ queryKey: ['social-accounts'] })
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : 'Não foi possível reinscrever a conta nos webhooks da Meta.',
+      )
+    } finally {
+      setSubscribingId(null)
+    }
+  }
+
   function openCreate() {
     setFormError('')
     setForm({ ...EMPTY_FORM })
@@ -610,6 +631,22 @@ export function Accounts() {
                       <HeartPulse size={15} className="text-emerald-600" />
                     )}
                   </Button>
+                  {account.platform === 'INSTAGRAM' ? (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => void subscribeWebhook(account)}
+                      disabled={subscribingId === account.id}
+                      title="Reinscrever webhook"
+                      aria-label="Reinscrever webhook"
+                    >
+                      {subscribingId === account.id ? (
+                        <RefreshCw size={15} className="animate-spin" />
+                      ) : (
+                        <Webhook size={15} className="text-brand-600" />
+                      )}
+                    </Button>
+                  ) : null}
                   <Button
                     variant="ghost"
                     size="icon"

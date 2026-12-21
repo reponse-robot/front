@@ -226,6 +226,12 @@ export interface SocialAccount {
   updatedAt: string
 }
 
+export interface SocialAccountWebhookResult {
+  account: SocialAccount
+  ok: boolean
+  detail?: string
+}
+
 export interface SocialAccountInput {
   platform: SocialPlatform
   externalId: string

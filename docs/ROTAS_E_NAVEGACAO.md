@@ -153,7 +153,9 @@ Outros elementos do shell:
   indisponível. O modal de criação tem título “Conexão manual (avançado)” e texto orientando
   preferir a conexão automática.
 - Cards por conta: plataforma (Instagram/Facebook/TikTok), @usuário, status de saúde, último
-  webhook, ativação e ações (health check, editar, remover).
+  webhook, ativação e ações (health check, **Reinscrever webhook** para contas Instagram via
+  `POST /social-accounts/:accountId/subscribe-webhook` com toast de sucesso/erro, editar,
+  remover).
 - Modal manual: plataforma, `externalId`, usuário, token (nota AES-256-GCM), refresh token,
   expiração, `metadata` (`instagramBusinessId`) e ativo.
 - TikTok em beta: aviso de roadmap e bloqueio conforme recurso `tiktokBeta`.

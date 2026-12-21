@@ -32,6 +32,7 @@ import type {
   ShortLink,
   SocialAccount,
   SocialAccountInput,
+  SocialAccountWebhookResult,
   User,
   WeeklySummary,
 } from '@/types'
@@ -247,6 +248,11 @@ export const api = {
     healthCheck: (id: string) =>
       request<{ account: SocialAccount; ok: boolean; detail: string }>(
         `/social-accounts/${id}/health-check`,
+        { method: 'POST' },
+      ),
+    subscribeWebhook: (id: string) =>
+      request<SocialAccountWebhookResult>(
+        `/social-accounts/${encodeURIComponent(id)}/subscribe-webhook`,
         { method: 'POST' },
       ),
     remove: (id: string) =>
