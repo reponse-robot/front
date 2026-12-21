@@ -25,7 +25,8 @@ Scripts:
 | `npm run lint` | `tsc --noEmit` (verificação de tipos) |
 
 Configure `VITE_API_URL` com a URL pública da API em produção. O `.env.production` versionado
-já define `https://api.dmgo.com.br` (carregado automaticamente por `vite build`). Em
+já define `https://api.dmgo.com.br` (carregado automaticamente por `vite build`); o front em
+produção fica em `https://app.dmgo.com.br`. Em
 desenvolvimento, deixe vazio (o proxy do Vite encaminha `/api` para `http://localhost:2222`, porta
 `PORT` da API). Para testar OAuth/webhooks com a URL HTTPS do ngrok estático, suba o gateway
 same-site da API (`npm run dev:gateway` na API) e abra o front pela URL do túnel — detalhes em

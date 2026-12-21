@@ -231,7 +231,7 @@ export function Links() {
           setFormError('')
         }}
         title={form?.id ? 'Editar link curto' : 'Novo link curto'}
-        description="O slug é o final do link: dmgo.com.br/r/seu-slug"
+        description="O slug é o final do link: api.dmgo.com.br/r/seu-slug"
         footer={
           <>
             <Button

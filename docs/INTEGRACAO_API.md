@@ -10,7 +10,7 @@ por um único `request<T>()` que:
 3. faz `fetch` com **`credentials: 'include'`** (necessário para o cookie `HttpOnly` de nonce do
    OAuth da Meta em `POST /social-accounts/oauth/start` cross-origin quando há `VITE_API_URL`;
    a API responde CORS com `credentials: true` e o callback de origem já existente — front e
-   API devem ser same-site, ex.: `dmgo.com.br` + `api.dmgo.com.br` ou
+   API devem ser same-site, ex.: `app.dmgo.com.br` + `api.dmgo.com.br` ou
    `localhost:5173`/`localhost:2222` em dev), interpreta o envelope
    `{ success, data }` / `{ success, message, code, … }`;
 4. lança `ApiError` com `status`, `code`, `details` e mensagem amigável.

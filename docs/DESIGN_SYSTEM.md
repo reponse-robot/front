@@ -129,5 +129,5 @@ public/vendas/fluxo-dmgo.webp  ilustração de fluxo (comentário → robô → 
 public/meta-app-icon.png    ícone 1024×1024 do app Meta (mascote em close no gradiente navy/teal, sem texto)
 public/site.webmanifest     nome, tema #0d9488 e descrição
 public/sw.js                service worker (cache do app shell, cache 'dmgo-shell-v1')
-index.html                  title, meta description, theme-color #0d9488, canonical/OG https://dmgo.com.br/
+index.html                  title, meta description, theme-color #0d9488, canonical/OG https://app.dmgo.com.br/
 ```
