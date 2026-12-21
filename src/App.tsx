@@ -9,7 +9,6 @@ import { usePlanAccess } from '@/hooks/usePlanAccess'
 import { hasActivePlan } from '@/lib/catalog'
 import { api, ApiError } from '@/lib/api'
 import { Login } from '@/pages/Login'
-import { Register } from '@/pages/Register'
 import { ForgotPassword } from '@/pages/ForgotPassword'
 import { ResetPassword } from '@/pages/ResetPassword'
 import { ValidateEmail } from '@/pages/ValidateEmail'
@@ -115,7 +114,7 @@ export default function App() {
         <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/login" element={<Login />} />
-            <Route path="/cadastro" element={<Register />} />
+            <Route path="/cadastro" element={<Navigate to="/login" replace />} />
             <Route path="/esqueci-senha" element={<ForgotPassword />} />
             <Route path="/redefinir-senha" element={<ResetPassword />} />
             <Route path="/validate" element={<ValidateEmail />} />

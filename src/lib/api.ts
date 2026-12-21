@@ -32,7 +32,6 @@ import type {
   ProductType,
   QueueRunResult,
   QueueStats,
-  RegisterResult,
   ShortLink,
   ResolvedSocialPost,
   SocialAccount,
@@ -162,8 +161,6 @@ export interface ActivityFilters {
 
 export const api = {
   auth: {
-    register: (input: { name: string; email: string; password: string }) =>
-      request<RegisterResult>('/auth/register', { method: 'POST', body: JSON.stringify(input) }),
     login: (input: { email: string; password: string }) =>
       request<AuthSession>('/auth/login', { method: 'POST', body: JSON.stringify(input) }),
     verifyEmail: (token: string) =>
@@ -203,15 +200,10 @@ export const api = {
     create: (input: {
       name: string
       email: string
-      /** Vazio/ausente = a API gera uma senha forte aleatória. */
-      password?: string
       type: 'user' | 'admin'
       plan: string
-      status: 'active' | 'inactive' | 'blocked'
-      /** Se true (padrão quando o plano é pago), concede o plano como Gift/cortesia. */
+      /** Se true, concede o plano como Gift (Pro)/cortesia. */
       gift?: boolean
-      /** Se true, a API envia a senha por e-mail para o usuário. */
-      sendCredentials?: boolean
     }) =>
       request<AdminUser & AdminCredentialsExtras>('/users', {
         method: 'POST',

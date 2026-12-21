@@ -168,8 +168,8 @@ export function Privacy() {
                   <Trash2 size={14} /> Ir para excluir conta
                 </Button>
               ) : (
-                <Link to="/cadastro" className="text-sm font-medium text-brand-700 underline">
-                  Criar conta gratuita
+                <Link to="/login" className="text-sm font-medium text-brand-700 underline">
+                  Entrar na conta
                 </Link>
               )}
             </div>

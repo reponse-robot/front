@@ -38,7 +38,8 @@ podem ser sobrescritas em `.env` / `.env.production` por `VITE_CHECKOUT_CRIADOR`
 `VITE_CHECKOUT_PRO` e `VITE_CHECKOUT_AGENCIA`. O `.env.production` versionado aponta
 `VITE_API_URL=https://api.dmgo.com.br`; no build de produção o Vite carrega esse arquivo
 automaticamente (`vite build --mode production`). Sem nenhuma URL válida, a página de vendas leva
-o visitante para `/cadastro?plano=<código>` e o painel abre um e-mail para o suporte.
+o visitante abre um e-mail para o suporte (`mailto:`). Não existe cadastro público: contas são
+criadas pelo administrador ou automaticamente pelo webhook da Cakto.
 
 | Plano | Link de checkout |
 | --- | --- |
@@ -96,7 +97,7 @@ o visitante para `/cadastro?plano=<código>` e o painel abre um e-mail para o su
 
 | Rota | Acesso |
 | --- | --- |
-| `/login`, `/cadastro`, `/esqueci-senha`, `/redefinir-senha`, `/validate`, `/privacidade`, `/assinar` | público |
+| `/login`, `/esqueci-senha`, `/redefinir-senha`, `/validate`, `/privacidade`, `/assinar` | público (`/cadastro` redireciona para `/login`; login tem link **Assinar** → `/assinar`) |
 | `/`, `/planos`, `/configuracoes` | autenticado (em `/`, exige plano ativo; sem plano vai para `/planos`) |
 | `/automacoes`, `/atividade` | recurso `automations` |
 | `/contas` | recurso `socialAccounts` |
@@ -141,7 +142,7 @@ FRONT/
 │   ├── hooks/            usePlanAccess
 │   ├── lib/              api, catalog, checkout, exportBundle, format, spintax, utils
 │   ├── pages/            Landing, Dashboard, Automations, Accounts, Links, Activity, Plans, Store,
-│   │                     Export, Settings, Admin, Privacy, Login, Register, …
+│   │                     Export, Settings, Admin, Privacy, Login, ValidateEmail, …
 │   ├── stores/           auth, theme
 │   ├── styles/           globals.css
 │   ├── App.tsx           rotas + providers

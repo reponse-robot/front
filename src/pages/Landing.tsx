@@ -264,7 +264,7 @@ const FAQ = [
   },
   {
     q: 'Como faço para começar?',
-    a: 'Escolha um plano, crie sua conta e conecte seu Instagram ou Facebook no painel. Depois crie sua primeira automação — você pode começar por um modelo pronto e ajustar o texto. Em poucos minutos já dá para testar comentando de outra conta.',
+    a: 'Escolha um plano e finalize a contratação no checkout da Cakto. Após a compra, sua conta é criada automaticamente e os dados de acesso são enviados para o seu e-mail. Depois é só conectar seu Instagram ou Facebook no painel e criar sua primeira automação — você pode começar por um modelo pronto e ajustar o texto.',
   },
 ]
 
@@ -969,11 +969,6 @@ export function Landing() {
             <Link className="min-h-10 inline-flex items-center hover:text-ink-900" to={token ? '/' : '/login'}>
               {token ? 'Painel' : 'Entrar'}
             </Link>
-            {!token ? (
-              <Link className="min-h-10 inline-flex items-center hover:text-ink-900" to="/cadastro">
-                Criar conta
-              </Link>
-            ) : null}
             <Link className="min-h-10 inline-flex items-center hover:text-ink-900" to="/privacidade">
               Privacidade
             </Link>

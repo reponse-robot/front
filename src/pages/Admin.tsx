@@ -269,8 +269,8 @@ const EMPTY_USER_FORM: UserForm = {
   password: '',
   type: 'user',
   plan: 'gift',
-  status: 'active',
-  sendCredentials: true,
+  status: 'inactive',
+  sendCredentials: false,
 }
 
 function toUserForm(user: {
@@ -627,41 +627,57 @@ export function Admin() {
   const saveUser = useMutation({
     mutationFn: (data: UserForm) => {
       const giftPlan = data.plan === 'gift'
-      const shared = {
-        type: giftPlan ? 'user' : data.type,
-        plan: giftPlan ? 'pro' : data.plan,
-        gift: giftPlan,
-        status: data.status,
-        ...(data.sendCredentials ? { sendCredentials: true } : {}),
-      }
+      const plan = giftPlan ? 'pro' : data.plan
+      const type = giftPlan ? 'user' : data.type
       if (data.id) {
         return api.users.update(data.id, {
           name: data.name.trim(),
           email: data.email.trim().toLowerCase(),
           ...(data.password ? { password: data.password } : {}),
-          ...shared,
+          type,
+          plan,
+          gift: giftPlan,
+          status: data.status,
+          ...(data.sendCredentials ? { sendCredentials: true } : {}),
         })
       }
+      // Contas criadas pelo admin nascem pendentes: recebem link/código de
+      // validação por e-mail e, ao validar, a senha é gerada e enviada.
       return api.users.create({
         name: data.name.trim(),
         email: data.email.trim().toLowerCase(),
-        // Sem senha, a API gera uma senha forte aleatória.
-        ...(data.password ? { password: data.password } : {}),
-        ...shared,
+        type,
+        plan,
+        gift: giftPlan,
       })
     },
     onSuccess: (result) => {
-      const emailStatus = result.credentialsEmail
-      const generatedPassword = result.generatedPassword
-      let message = userForm?.id ? 'Usuário atualizado.' : 'Usuário criado.'
-      if (emailStatus?.delivered) message += ' Credenciais enviadas para o e-mail do usuário.'
-      else if (emailStatus) message += ' Não foi possível entregar o e-mail de credenciais.'
-      toast.success(message)
-      if (generatedPassword && !emailStatus?.delivered) {
-        toast(`Senha gerada: ${generatedPassword}`, {
-          description: 'Copie agora: a senha não será exibida novamente.',
-          duration: 15000,
-        })
+      if (!userForm?.id) {
+        const sent = result.verificationSent === true
+        toast.success(
+          sent
+            ? 'Usuário criado. E-mail de ativação enviado; a senha será enviada quando o e-mail for validado.'
+            : 'Usuário criado, mas não foi possível entregar o e-mail de ativação.',
+        )
+        if (result.verificationUrl) {
+          toast('Link de ativação (desenvolvimento)', {
+            description: result.verificationUrl,
+            duration: 15000,
+          })
+        }
+      } else {
+        const emailStatus = result.credentialsEmail
+        const generatedPassword = result.generatedPassword
+        let message = 'Usuário atualizado.'
+        if (emailStatus?.delivered) message += ' Credenciais enviadas para o e-mail do usuário.'
+        else if (emailStatus) message += ' Não foi possível entregar o e-mail de credenciais.'
+        toast.success(message)
+        if (generatedPassword && !emailStatus?.delivered) {
+          toast(`Senha gerada: ${generatedPassword}`, {
+            description: 'Copie agora: a senha não será exibida novamente.',
+            duration: 15000,
+          })
+        }
       }
       setUserForm(null)
       setUserError('')
@@ -747,8 +763,9 @@ export function Admin() {
       setUserError('Informe um e-mail válido.')
       return
     }
-    // Na criação, senha vazia = a API gera uma senha forte automaticamente.
-    if (userForm.password && userForm.password.length < 8) {
+    // Na edição, senha informada precisa ter o mínimo; na criação a senha é
+    // gerada e enviada somente após a validação do e-mail.
+    if (userForm.id && userForm.password && userForm.password.length < 8) {
       setUserError('A senha deve ter pelo menos 8 caracteres.')
       return
     }
@@ -991,13 +1008,13 @@ export function Admin() {
           tone="success"
         />
         <StatCard
-          label="Desativados"
+          label="Pendentes"
           value={countText(users.filter((user) => user.status === 'inactive').length)}
           icon={<UserX size={16} />}
           tone="warning"
         />
         <StatCard
-          label="Bloqueados"
+          label="Desativados"
           value={countText(users.filter((user) => user.status === 'blocked').length)}
           icon={<UserX size={16} />}
           tone="danger"
@@ -1146,9 +1163,9 @@ export function Admin() {
                         }
                       >
                         {user.status === 'blocked'
-                          ? 'D · Bloqueado'
+                          ? 'D · Desativado'
                           : user.status === 'inactive'
-                            ? 'D · Desativado'
+                            ? 'P · Pendente (e-mail)'
                             : 'A · Ativo'}
                       </Badge>
                       {user.emailVerified === false ? <Badge tone="warning">E-mail pendente</Badge> : null}
@@ -1222,7 +1239,9 @@ export function Admin() {
                     onClick={() =>
                       setUserStatus.mutate({
                         id: user.id,
-                        status: user.status === 'active' ? 'inactive' : 'active',
+                        // Desativar = blocked (distinto de `inactive`, reservado ao
+                        // cadastro aguardando a validação de e-mail).
+                        status: user.status === 'active' ? 'blocked' : 'active',
                       })
                     }
                     disabled={user.id === me?.id || setUserStatus.isPending}
@@ -2127,7 +2146,7 @@ export function Admin() {
           setUserError('')
         }}
         title={userForm?.id ? 'Editar usuário' : 'Novo usuário'}
-        description="Crie a conta já com plano e status definidos, ou ajuste uma conta existente."
+        description="Crie a conta já com tipo e plano definidos (o usuário ativa validando o e-mail), ou ajuste uma conta existente."
         width="max-w-xl"
         footer={
           <>
@@ -2168,48 +2187,56 @@ export function Admin() {
               </Field>
             </div>
 
-            <div>
-              <div className="mb-1.5 flex items-center justify-between gap-2">
-                <label htmlFor="user-password" className="text-sm font-medium text-ink-800">
-                  {userForm.id ? 'Nova senha (opcional)' : 'Senha inicial'}
-                </label>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setUserForm({ ...userForm, password: generateStrongPassword() })}
-                >
-                  <Sparkles size={14} /> Gerar senha forte
-                </Button>
-              </div>
-              <PasswordInput
-                id="user-password"
-                value={userForm.password}
-                onChange={(event) => setUserForm({ ...userForm, password: event.target.value })}
-                placeholder={userForm.id ? '••••••••' : 'Deixe vazio para gerar automaticamente'}
-              />
-              <p className="mt-1.5 text-xs text-ink-500">
-                {userForm.id
-                  ? 'Deixe vazio para manter a senha atual (ou para gerar uma nova, se marcar o envio por e-mail).'
-                  : 'Mínimo de 8 caracteres. Deixe vazio para a API gerar uma senha forte automaticamente.'}
-              </p>
-            </div>
+            {userForm.id ? (
+              <>
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <label htmlFor="user-password" className="text-sm font-medium text-ink-800">
+                      Nova senha (opcional)
+                    </label>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setUserForm({ ...userForm, password: generateStrongPassword() })}
+                    >
+                      <Sparkles size={14} /> Gerar senha forte
+                    </Button>
+                  </div>
+                  <PasswordInput
+                    id="user-password"
+                    value={userForm.password}
+                    onChange={(event) => setUserForm({ ...userForm, password: event.target.value })}
+                    placeholder="••••••••"
+                  />
+                  <p className="mt-1.5 text-xs text-ink-500">
+                    Deixe vazio para manter a senha atual (ou para gerar uma nova, se marcar o envio
+                    por e-mail).
+                  </p>
+                </div>
 
-            <label className="flex items-start gap-2 rounded-lg border border-ink-300/70 bg-canvas/60 px-3 py-2.5 text-sm text-ink-700">
-              <input
-                type="checkbox"
-                checked={userForm.sendCredentials}
-                onChange={(event) =>
-                  setUserForm({ ...userForm, sendCredentials: event.target.checked })
-                }
-                className="mt-0.5 h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500/30"
-              />
-              <span>
-                {userForm.id
-                  ? 'Enviar credenciais por e-mail (se a senha ficar vazia, gera uma nova senha forte antes de enviar).'
-                  : 'Enviar credenciais de acesso (e-mail e senha) para o e-mail do usuário.'}
-              </span>
-            </label>
+                <label className="flex items-start gap-2 rounded-lg border border-ink-300/70 bg-canvas/60 px-3 py-2.5 text-sm text-ink-700">
+                  <input
+                    type="checkbox"
+                    checked={userForm.sendCredentials}
+                    onChange={(event) =>
+                      setUserForm({ ...userForm, sendCredentials: event.target.checked })
+                    }
+                    className="mt-0.5 h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500/30"
+                  />
+                  <span>
+                    Enviar credenciais por e-mail (se a senha ficar vazia, gera uma nova senha forte
+                    antes de enviar).
+                  </span>
+                </label>
+              </>
+            ) : (
+              <div className="rounded-xl border border-brand-200 bg-brand-50/70 px-3 py-3 text-xs leading-relaxed text-brand-900">
+                A conta nasce <strong>pendente</strong>. O usuário receberá um e-mail com link/código de
+                validação; ao validar, a conta é ativada e uma <strong>nova senha forte é gerada e
+                enviada por e-mail</strong>. Não é preciso definir senha agora.
+              </div>
+            )}
 
             <Field
               label="Tipo"
@@ -2275,6 +2302,7 @@ export function Admin() {
                 <Select
                   id="user-status"
                   value={userForm.status}
+                  disabled={!userForm.id}
                   onChange={(event) =>
                     setUserForm({
                       ...userForm,
@@ -2287,16 +2315,17 @@ export function Admin() {
                     })
                   }
                 >
-                  <option value="active">A · Ativo</option>
-                  <option
-                    value="inactive"
-                    disabled={Boolean(userForm.id && userForm.id === me?.id)}
-                  >
-                    D · Desativado
-                  </option>
-                  <option value="blocked" disabled={Boolean(userForm.id && userForm.id === me?.id)}>
-                    D · Bloqueado
-                  </option>
+                  {!userForm.id ? (
+                    <option value="inactive">P · Pendente (aguardando e-mail)</option>
+                  ) : (
+                    <>
+                      <option value="active">A · Ativo</option>
+                      <option value="blocked">D · Desativado</option>
+                      {userForm.status === 'inactive' ? (
+                        <option value="inactive">P · Pendente (aguardando e-mail)</option>
+                      ) : null}
+                    </>
+                  )}
                 </Select>
               </Field>
             </div>

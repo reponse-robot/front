@@ -135,7 +135,8 @@ Erros de mutation viram `toast.error(error.message)` (sonner) ou mensagem inline
 
 ## 6. Fluxo de autenticação no front
 
-1. `Login`/`Register`/`ValidateEmail` chamam a API e, em sucesso, `setSession({ user, token })`.
+1. `Login`/`ValidateEmail` chamam a API e, em sucesso, `setSession({ user, token })`. Não há tela
+   de cadastro público (`Register` foi removido; `/cadastro` redireciona para `/login`).
 2. `SessionBootstrap` relê `GET /users/me` a cada mudança de token; `401`/`403` → `logout()`.
 3. Rotas internas exigem token (`RequireAuth`). `403` de conta bloqueada derruba a sessão.
 4. `usePlanAccess` busca `GET /plan/access`; os guards de recurso e a sidebar usam esse resultado.

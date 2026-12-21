@@ -20,6 +20,7 @@ export function ValidateEmail() {
 
   const [state, setState] = useState<State>('loading')
   const [message, setMessage] = useState('')
+  const [passwordEmailDelivered, setPasswordEmailDelivered] = useState(true)
   const [email, setEmail] = useState('')
   const [resending, setResending] = useState(false)
   const [resendInfo, setResendInfo] = useState('')
@@ -40,9 +41,15 @@ export function ValidateEmail() {
       .then((session) => {
         queryClient.clear()
         setSession(session)
+        const delivered = session.passwordEmailDelivered !== false
+        setPasswordEmailDelivered(delivered)
         setState('success')
-        toast.success('E-mail confirmado. Sua conta está ativa!')
-        window.setTimeout(() => navigate('/', { replace: true }), 1800)
+        toast.success(
+          delivered
+            ? 'E-mail confirmado. Sua conta está ativa e a nova senha foi enviada por e-mail!'
+            : 'E-mail confirmado. Sua conta está ativa!',
+        )
+        window.setTimeout(() => navigate('/', { replace: true }), 2200)
       })
       .catch((cause: unknown) => {
         setState('error')
@@ -100,8 +107,12 @@ export function ValidateEmail() {
             <CheckCircle2 size={26} />
           </div>
           <h1 className="mt-4 text-2xl font-semibold">E-mail confirmado</h1>
-          <p className="mt-2 text-sm text-ink-500">
-            Sua conta está ativa. Estamos levando você para o painel…
+          <p className="mt-2 text-sm leading-relaxed text-ink-500">
+            Sua conta está ativa.{' '}
+            {passwordEmailDelivered
+              ? 'Enviamos uma nova senha forte para o seu e-mail — use-a nas próximas vezes que entrar.'
+              : 'Se o e-mail com a senha não chegar, use “Esqueci a senha” na tela de login para criar uma nova.'}{' '}
+            Estamos levando você para o painel…
           </p>
           <Button type="button" className="mt-6 w-full" onClick={() => navigate('/', { replace: true })}>
             Ir para o painel
