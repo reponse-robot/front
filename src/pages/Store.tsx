@@ -248,7 +248,7 @@ export function Store() {
                       </li>
                     ))}
                   </ul>
-                  <a href={planCtaHref(plan, { loggedIn: true })} className="mt-3">
+                  <a href={planCtaHref(plan)} className="mt-3">
                     <Button
                       variant={plan.highlight ? 'primary' : 'secondary'}
                       size="sm"

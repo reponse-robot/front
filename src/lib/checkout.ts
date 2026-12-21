@@ -53,15 +53,16 @@ export function planCheckoutMailto(plan: {
 /**
  * Destino do CTA de um plano.
  * - Com checkout Cakto configurado: vai direto para o pagamento.
- * - Sem checkout e visitante: leva ao cadastro com o plano desejado.
- * - Sem checkout e usuário logado: abre e-mail para o suporte liberar o pagamento.
+ * - Sem checkout: abre e-mail para o suporte com o plano escolhido.
+ * (Não existe cadastro público no front: contas são criadas pelo admin ou pelo webhook da Cakto.)
  */
-export function planCtaHref(
-  plan: { code: string; name: string; priceMonthly?: number; monthlyQuota?: number },
-  options: { loggedIn?: boolean } = {},
-): string {
+export function planCtaHref(plan: {
+  code: string
+  name: string
+  priceMonthly?: number
+  monthlyQuota?: number
+}): string {
   const checkout = planCheckoutUrl(plan.code)
   if (checkout) return checkout
-  if (options.loggedIn) return planCheckoutMailto(plan)
-  return `/cadastro?plano=${encodeURIComponent(plan.code)}`
+  return planCheckoutMailto(plan)
 }

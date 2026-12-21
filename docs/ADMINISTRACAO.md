@@ -8,7 +8,7 @@ banco, webhooks e fila) está em `API/docs/ADMINISTRACAO.md`.
 
 | Rota | Acesso | Conteúdo |
 | --- | --- | --- |
-| `/login`, `/cadastro`, `/esqueci-senha`, `/redefinir-senha` | público | autenticação |
+| `/login`, `/esqueci-senha`, `/redefinir-senha` | público | autenticação; a tela de login tem o link **Assinar** (`/assinar`) para novos usuários (`/cadastro` redireciona para `/login`) |
 | `/validate` | público | confirma o e-mail pelo token do link e já cria a sessão |
 | `/privacidade` | público (com resumo opcional logado) | política de privacidade em linguagem simples |
 | `/assinar` | público | **página de vendas mobile-first** (planos dinâmicos, simulador, FAQ, ilustrações, CTA fixo no mobile) |
@@ -71,12 +71,14 @@ Regras de UI:
 
 ### Usuários
 
-- “Novo usuário”: nome, e-mail, senha inicial (opcional; vazia = API gera senha forte),
-  botão **Gerar senha forte** (Web Crypto), **tipo** (`Usuário comum`/`Administrador`), plano
+- “Novo usuário”: nome, e-mail, **tipo** (`Usuário comum`/`Administrador`) e plano
   (Criador/Pro/Agência cadastrados, inativos + **Sem plano (sem acesso)** + **Gift (Pro)**,
-  marcado por padrão), status e opção **Enviar credenciais por e-mail** (marcada por padrão).
-  Contas criadas pelo painel já nascem verificadas e ativas. Se o e-mail não for entregue, o
-  painel mostra a senha gerada para o admin repassar por canal seguro.
+  marcado por padrão). **Não há campo de senha na criação**: a conta nasce pendente
+  (`status=inactive`, `emailVerified=false`), recebe e-mail de validação com link/código
+  (`/validate?token=...`); ao validar o e-mail, a conta é ativada e uma **nova senha forte é
+  gerada e enviada por e-mail**. O status inicial fica travado em “P · Pendente (aguardando
+  e-mail)”. Na edição de usuário existente continuam disponíveis senha opcional, “Gerar senha
+  forte” e “Enviar credenciais por e-mail”.
 - **Gift (Pro)** é um pseudo-plano exclusivo do admin (`plan: 'pro'` + `gift: true` →
   `manualAccess=true`, `type='user'`): equivale ao Pro (15.000 execuções, 3 contas, analytics,
   exportação e broadcasts), sem acesso administrativo, não expira e não aparece na vitrine nem em
@@ -90,9 +92,10 @@ Regras de UI:
   manual ou envio por e-mail; com o campo vazio e o envio marcado, a API gera a senha forte
   automaticamente. Toda troca de senha apaga o token de recuperação pendente.
 - Botão **Ativar/Desativar** na linha alterna status **A (Ativo)** ↔ **D (Desativado)** via `PATCH
-  /users/:id/status` (`active`/`inactive`); o status aparece como selo `A · Ativo` / `D ·
-  Desativado` / `D · Bloqueado`. O admin não pode desativar a própria conta (botão desabilitado e
-  API retorna 400). Também é possível alterar o status no modal de edição.
+  /users/:id/status` (`active` ↔ `blocked`); o status aparece como selo `A · Ativo` / `D ·
+  Desativado` / `P · Pendente (e-mail)` (inactive = aguardando validação de e-mail). O admin não
+  pode desativar a própria conta (botão desabilitado e API retorna 400). Também é possível
+  alterar o status no modal de edição.
 - Seletor de **Tipo** (`Usuário`/`Admin`) na linha via `PATCH /users/:id/type`; o admin não pode
   se rebaixar, mas pode promover/rebaixar qualquer outro usuário. O seletor de **Plano** inclui
   **Gift (Pro)** (padrão ao criar novo usuário), que envia `plan: 'pro' + gift: true` e mantém
@@ -101,14 +104,21 @@ Regras de UI:
   bypass e o worker não consome cota para admin).
 - Conta bloqueada não loga e o token antigo recebe 403; o `SessionBootstrap` desloga ao receber
   401/403.
-- O cadastro público (`/cadastro`) cria sempre **usuário comum no sentinela `free` (sem plano /
-  sem acesso)**, com status `inactive`, e só libera o login após a confirmação em `/validate`. A
-  tela de cadastro avisa que existem 3 planos pagos e que o plano é escolhido depois; a de login
-  mostra o aviso e o botão de reenvio quando a API responde `EMAIL_NOT_VERIFIED`. A aba
-  **Gestão** só aparece quando o `type` retornado é `admin`; a
-  promoção vem de `ADMIN_EMAILS` ou do painel de um admin.
-- Status no registro do usuário: `active`, `inactive` (aguardando confirmação) e `blocked`. A
-  lista mostra o status e o selo “E-mail pendente”.
+- **Cadastro pelo checkout**: para se cadastrar o usuário acessa `/assinar` (link **Assinar** na
+  tela de login), escolhe um plano e vai ao checkout da Cakto; o webhook cria a conta pendente e
+  envia o e-mail de validação; ao validar, recebe a senha por e-mail. Também não há cadastro direto
+  no front: `/cadastro` redireciona para `/login`, `POST /auth/register` responde
+  `403 REGISTRATION_DISABLED` e contas podem ser criadas pelo administrador em `POST /users`. A
+  tela de login mostra o aviso e o botão de reenvio quando a API responde `EMAIL_NOT_VERIFIED`
+  (contas pendentes). A aba **Gestão** só aparece quando o `type` retornado é `admin`; a promoção
+  vem de `ADMIN_EMAILS` ou do painel de um admin.
+- Status no registro do usuário: `active` (A · Ativo), `inactive` (P · Pendente aguardando
+  validação de e-mail) e `blocked` (D · Desativado pelo admin). A lista mostra o status e o selo
+  “E-mail pendente”. O fluxo de validação de e-mail (criação pelo admin ou compra no webhook →
+  e-mail com link/código → `/validate?token=...` → `POST /auth/verify-email`) é o que ativa contas
+  novas e dispara o **novo e-mail com a senha**; conta desativada (`blocked`) não é reativada por
+  esse endpoint. Ativar manualmente uma conta ainda não validada não dispensa a confirmação do
+  e-mail. A tela `/validate` informa se a senha foi enviada por e-mail.
 - Todos os campos de senha usam `PasswordInput`, com botão de olho para mostrar/ocultar.
 
 ### Fila e webhooks (Cakto)
@@ -171,7 +181,8 @@ Arquivos:
 - `src/App.tsx`: rotas envolvidas por `RequirePlanResource` (`automations` em `/automacoes` e
   `/atividade`, `socialAccounts`, `shortLinks`, `store`, `exportData`); `/` usa `HomePage`, que
   redireciona usuário autenticado sem plano ativo para `/planos`.
-- `POST /auth/register` não dá acesso: o usuário precisa assinar (ou receber liberação manual do
+- `POST /auth/register` está **desativado** (`403 REGISTRATION_DISABLED`); contas são criadas pelo
+  admin ou pelo webhook da Cakto. O usuário precisa assinar (ou receber liberação manual do
   admin) para `hasActivePlan(access)` virar `true`.
 
 Enquanto o acesso carrega pela primeira vez, a rota não bloqueia (evita piscar). Se a consulta

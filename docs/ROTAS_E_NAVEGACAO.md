@@ -8,11 +8,11 @@ diretamente.
 
 | Caminho | Componente | Guard | Observação |
 | --- | --- | --- | --- |
-| `/login` | `Login` | público | e-mail/senha, link “Esqueci a senha” (recuperação por e-mail), reenvio de verificação quando `EMAIL_NOT_VERIFIED` e link para `/assinar` |
-| `/cadastro` | `Register` | público | cria conta **sem plano** (sentinela `free`), avisa que há 3 planos pagos e mostra tela “Confirme seu e-mail” |
+| `/login` | `Login` | público | e-mail/senha, link “Esqueci a senha” (recuperação por e-mail), reenvio de verificação quando `EMAIL_NOT_VERIFIED` e link **Assinar** → `/assinar` (cadastro só pelo checkout Cakto ou admin) |
+| `/cadastro` | redirect | público | redireciona para `/login`; não há cadastro público (contas criadas pelo admin ou webhook Cakto) |
 | `/esqueci-senha` | `ForgotPassword` | público | envia link de redefinição (1h, uso único); em dev mostra o link; resposta é genérica |
 | `/redefinir-senha` | `ResetPassword` | público | lê `?token=` e define nova senha; o backend consome o token atomicamente e o apaga |
-| `/validate` | `ValidateEmail` | público | confirma e-mail via `?token=`, cria sessão e vai ao painel (ou `/planos` se ainda não tiver plano) |
+| `/validate` | `ValidateEmail` | público | confirma e-mail via `?token=`, ativa a conta, dispara o e-mail com a nova senha, cria sessão e vai ao painel (ou `/planos` se ainda não tiver plano) |
 | `/privacidade` | `Privacy` | público | página LGPD; se logado, permite baixar dados e ver resumo; CTA “Conhecer os planos” → `/assinar` |
 | `/assinar` | `Landing` | público | **página de vendas mobile-first**: hero com ilustração, dor, como funciona, recursos, simulador de volume, 3 planos dinâmicos, FAQ, CTA fixo no mobile |
 | `/` | `HomePage` → `Dashboard` | `RequireAuth` | exige plano ativo (`hasActivePlan`); sem plano redireciona para `/planos`. Com plano: resumo, cota de execuções, KPIs, onboarding, relatórios (`analytics` no Pro/Agência) e atividade recente. Sem token → `/assinar` |
@@ -262,8 +262,8 @@ Outros elementos do shell:
   horas poupadas + plano indicado), planos dinâmicos de `GET /catalog/plans` (fallback local se
   a API falhar), FAQ em `<details>` e fechamento com CTA.
 - CTAs de planos: visitante → `planCtaHref` (checkout Cakto `VITE_CHECKOUT_CRIADOR/PRO/AGENCIA`;
-  padrão embutido em `lib/checkout.ts` com os links atuais, e `/cadastro?plano=...` como fallback
-  se nenhuma URL válida existir); logado → `/planos`.
+  padrão embutido em `lib/checkout.ts` com os links atuais; sem URL válida abre `mailto:` do
+  suporte — não existe fallback de cadastro público); logado → `/planos`.
 - `document.title` e `meta description` ajustados ao entrar e restaurados ao sair; imagens com
   `loading="lazy"` (exceto hero) e dimensões explícitas.
 

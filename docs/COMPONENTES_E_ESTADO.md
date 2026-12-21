@@ -9,7 +9,7 @@ FRONT/src/
 ├── components/
 │   ├── ui.tsx              primitivas (Button, Card, Modal, Field, Switch, …)
 │   ├── AppShell.tsx        layout autenticado + navegação + cota
-│   ├── AuthLayout.tsx      layout de login/cadastro com painel gradiente
+│   ├── AuthLayout.tsx      layout de login/recuperação/validação com painel gradiente
 │   ├── Logo.tsx            marca DMGo (SVG + wordmark)
 │   ├── PlanGate.tsx        RequirePlanResource + PlanUpgradeGate
 │   └── PrivacySeal.tsx     selo de privacidade (compact/full)

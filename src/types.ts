@@ -23,14 +23,8 @@ export interface User {
 export interface AuthSession {
   token: string
   user: User
-}
-
-export interface RegisterResult {
-  user: User
-  message: string
-  verificationSent: boolean
-  /** Só em desenvolvimento, quando não há provedor de e-mail configurado. */
-  verificationUrl: string | null
+  /** Presente na ativação por e-mail: indica se o e-mail com a senha foi entregue. */
+  passwordEmailDelivered?: boolean
 }
 
 export type PlanResource =
@@ -189,6 +183,10 @@ export interface CredentialsEmailStatus {
 export interface AdminCredentialsExtras {
   generatedPassword?: string | null
   credentialsEmail?: CredentialsEmailStatus
+  /** Criação de usuário: e-mail de ativação enviado (conta nasce pendente). */
+  verificationSent?: boolean
+  /** Só em desenvolvimento quando o e-mail de ativação não foi entregue. */
+  verificationUrl?: string | null
 }
 
 export type CaktoEventStatus = 'RECEIVED' | 'PROCESSED' | 'FAILED' | 'IGNORED'

@@ -125,14 +125,13 @@ export function Login() {
 
       <p className="mt-6 text-center text-sm text-ink-500">
         Ainda não tem conta?{' '}
-        <Link to="/cadastro" className="font-medium text-brand-700 hover:underline">
-          Criar conta
+        <Link to="/assinar" className="font-medium text-brand-700 hover:underline">
+          Assinar
         </Link>
       </p>
-      <p className="mt-2 text-center text-sm text-ink-500">
-        <Link to="/assinar" className="font-medium text-brand-700 hover:underline">
-          Conhecer os planos e preços →
-        </Link>
+      <p className="mt-1 text-center text-xs leading-relaxed text-ink-400">
+        Escolha um plano em /assinar. Sua conta é criada automaticamente após a compra; o admin também
+        pode criar contas.
       </p>
     </AuthLayout>
   )

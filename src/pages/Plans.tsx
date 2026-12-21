@@ -244,7 +244,7 @@ export function Plans() {
                       Você é admin: todos os recursos estão liberados e os planos são gerenciados em Gestão → Planos.
                     </p>
                   ) : (
-                    <a href={planCtaHref(plan, { loggedIn: true })} className="mt-4">
+                    <a href={planCtaHref(plan)} className="mt-4">
                       <Button
                         variant={plan.highlight ? 'primary' : 'secondary'}
                         size="sm"
