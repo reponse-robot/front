@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Check, Clock, Mail, ShoppingBag, Sparkles, Users, X, Zap } from 'lucide-react'
+import { ArrowRight, Check, Clock, ShoppingBag, Sparkles, Users, X, Zap } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { usePlanAccess } from '@/hooks/usePlanAccess'
@@ -9,7 +9,6 @@ import {
   ORDER_STATUS_LABELS,
   ORDER_STATUS_TONES,
   PLAN_RESOURCE_LABELS,
-  SUPPORT_EMAIL,
   formatQuota,
   hasActivePlan,
   normalizePlan,
@@ -18,9 +17,11 @@ import {
 } from '@/lib/catalog'
 import { planCtaHref } from '@/lib/checkout'
 import { formatCurrency, formatDate } from '@/lib/format'
+import { SUPPORT_WHATSAPP_DISPLAY, supportWhatsAppUrl } from '@/lib/support'
 import { useAuth } from '@/stores/auth'
 import type { Plan, PlanResource } from '@/types'
 import { Badge, Button, Card, EmptyState, LoadError, PageHeader, Progress, Skeleton } from '@/components/ui'
+import { WhatsAppIcon } from '@/components/SupportWhatsApp'
 
 const RESOURCE_ORDER: PlanResource[] = [
   'automations',
@@ -32,16 +33,15 @@ const RESOURCE_ORDER: PlanResource[] = [
   'exportData',
 ]
 
-function upgradeMailto(plan: { name: string; monthlyQuota?: number; maxSocialAccounts?: number }): string {
+function upgradeWhatsApp(plan: { name: string; monthlyQuota?: number; maxSocialAccounts?: number }): string {
   const details = [
     typeof plan.monthlyQuota === 'number' ? `${formatQuota(plan.monthlyQuota)} execuções/mês` : null,
     typeof plan.maxSocialAccounts === 'number' ? `${plan.maxSocialAccounts} conta(s)` : null,
   ].filter(Boolean)
-  const subject = `Quero mudar para o plano ${plan.name}`
   const body = `Olá! Uso o DMGo e gostaria de saber como mudar para o plano ${plan.name}${
     details.length > 0 ? ` (${details.join(', ')})` : ''
   }.`
-  return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  return supportWhatsAppUrl(body)
 }
 
 export function Plans() {
@@ -188,9 +188,14 @@ export function Plans() {
             ) : null}
 
             {activePlan ? (
-              <a href={upgradeMailto(currentPlan ?? ({ name: planLabel(currentCode) } as Plan))} className="mt-4 inline-block">
+              <a
+                href={upgradeWhatsApp(currentPlan ?? ({ name: planLabel(currentCode) } as Plan))}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-block"
+              >
                 <Button variant="secondary" size="sm">
-                  <Mail size={14} /> Falar sobre meu plano
+                  <WhatsAppIcon className="h-4 w-4 text-emerald-600" /> Falar sobre meu plano
                 </Button>
               </a>
             ) : (
@@ -320,10 +325,18 @@ export function Plans() {
       <Card className="flex items-start gap-3 p-4">
         <ShoppingBag size={18} className="mt-0.5 shrink-0 text-brand-700" />
         <p className="text-xs leading-relaxed text-ink-600">
-          O pagamento é processado pela Cakto (ou combinado pelo suporte em {SUPPORT_EMAIL}). O acesso é liberado
-          automaticamente pelo webhook assim que o pagamento é confirmado, e a assinatura vale até o fim do período
-          pago. O limite mensal de execuções é renovado todo mês; ao atingir 100%, novas respostas pausam até o próximo
-          ciclo ou upgrade, sem cobrança surpresa. Precisa de ajuda?{' '}
+          O pagamento é processado pela Cakto (ou combinado pelo suporte no{' '}
+          <a
+            href={supportWhatsAppUrl('Olá! Preciso de ajuda com meu plano no DMGo.')}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-300"
+          >
+            WhatsApp {SUPPORT_WHATSAPP_DISPLAY}
+          </a>
+          ). O acesso é liberado automaticamente pelo webhook assim que o pagamento é confirmado, e a assinatura vale até
+          o fim do período pago. O limite mensal de execuções é renovado todo mês; ao atingir 100%, novas respostas
+          pausam até o próximo ciclo ou upgrade, sem cobrança surpresa. Precisa de ajuda?{' '}
           <Link to="/loja" className="font-medium text-brand-700 underline">
             Ver loja
           </Link>

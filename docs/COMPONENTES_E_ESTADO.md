@@ -92,7 +92,9 @@ Não há estado global adicional (Redux ou Context). Dados do usuário logado s�
 
 ### `catalog.ts`
 
-- `SUPPORT_EMAIL = 'contato@dmgo.com.br'`, `SLOGAN = 'Comentou, chegou na DM.'`
+- `SLOGAN = 'Comentou, chegou na DM.'`; o suporte fica em `lib/support.ts`
+  (`SUPPORT_WHATSAPP_NUMBER`, `SUPPORT_WHATSAPP_DISPLAY`, `supportWhatsAppUrl`) e em
+  `components/SupportWhatsApp.tsx`.
 - `PLAN_RESOURCE_LABELS` (7 recursos), `PRODUCT_TYPE_LABELS`/`PLURALS`,
   `ORDER_STATUS_LABELS`/`TONES`, `INTERACTION_STATUS_LABELS`/`TONES`, `PLATFORM_LABELS`.
 - `normalizePlan` (`plus`/`basic` → `criador`), `planLabel`, `isPaidPlan`, `canExportData`.

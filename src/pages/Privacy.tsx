@@ -20,6 +20,8 @@ import { useAuth } from '@/stores/auth'
 import { Badge, Button, Card, Skeleton } from '@/components/ui'
 import { Logo } from '@/components/Logo'
 import { PrivacySeal } from '@/components/PrivacySeal'
+import { WhatsAppIcon } from '@/components/SupportWhatsApp'
+import { SUPPORT_WHATSAPP_DISPLAY, supportWhatsAppUrl } from '@/lib/support'
 
 export function Privacy() {
   const navigate = useNavigate()
@@ -289,7 +291,16 @@ export function Privacy() {
             <li>• O uso está sujeito à cota mensal de execuções (comentários processados) do seu plano e às políticas da Meta.</li>
             <li>• Você pode pedir a exportação ou a exclusão dos seus dados a qualquer momento.</li>
             <li>
-              • Dúvidas sobre privacidade: <a href="mailto:contato@dmgo.com.br" className="font-medium text-brand-700 underline">contato@dmgo.com.br</a>.
+              • Dúvidas sobre privacidade:{' '}
+              <a
+                href={supportWhatsAppUrl('Olá! Tenho uma dúvida sobre privacidade e meus dados no DMGo.')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-medium text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-300"
+              >
+                <WhatsAppIcon className="h-3.5 w-3.5" /> WhatsApp {SUPPORT_WHATSAPP_DISPLAY}
+              </a>
+              .
             </li>
           </ul>
         </Card>

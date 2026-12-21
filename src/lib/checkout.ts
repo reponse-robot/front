@@ -1,4 +1,4 @@
-import { SUPPORT_EMAIL } from '@/lib/catalog'
+import { supportWhatsAppUrl } from '@/lib/support'
 
 /**
  * Links de checkout da Cakto por plano.
@@ -27,7 +27,7 @@ export function planCheckoutUrl(planCode: string): string | null {
   return raw
 }
 
-export function planCheckoutMailto(plan: {
+export function planCheckoutWhatsApp(plan: {
   name: string
   priceMonthly?: number
   monthlyQuota?: number
@@ -43,17 +43,16 @@ export function planCheckoutMailto(plan: {
       `${new Intl.NumberFormat('pt-BR').format(plan.monthlyQuota)} execuções/mês`,
     )
   }
-  const subject = `Quero assinar o plano ${plan.name}`
   const body = `Olá! Quero assinar o plano ${plan.name}${
     details.length > 0 ? ` (${details.join(' · ')})` : ''
   } do DMGo. Pode me enviar o link de pagamento?`
-  return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  return supportWhatsAppUrl(body)
 }
 
 /**
  * Destino do CTA de um plano.
  * - Com checkout Cakto configurado: vai direto para o pagamento.
- * - Sem checkout: abre e-mail para o suporte com o plano escolhido.
+ * - Sem checkout: abre o WhatsApp do suporte com o plano escolhido.
  * (Não existe cadastro público no front: contas são criadas pelo admin ou pelo webhook da Cakto.)
  */
 export function planCtaHref(plan: {
@@ -64,5 +63,5 @@ export function planCtaHref(plan: {
 }): string {
   const checkout = planCheckoutUrl(plan.code)
   if (checkout) return checkout
-  return planCheckoutMailto(plan)
+  return planCheckoutWhatsApp(plan)
 }

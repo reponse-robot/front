@@ -53,9 +53,14 @@ Usado como terceira cor do gradiente, ícones de energia/destaque e detalhes do 
 
 - `AuthLayout` usa `.brand-gradient` no painel lateral de marca e exibe o novo mascote em um card
   arredondado.
-- `Logo` aplica o gradiente no tile arredondado do símbolo (balão de comentário branco com um
-  avião de papel em teal e ponto âmbar). Wordmark `DMGo.` com “Go” em gradiente e ponto âmbar.
-  Props: `showWordmark`, `animated`.
+- `Logo` usa o novo símbolo da marca: arco multicolorido (laranja → amarelo → coral →
+  rosa/magenta) com ponta de balão de conversa e triângulo play azul periwinkle à esquerda,
+  seguido do wordmark navy `DMGo` (sem ponto e sem gradiente no texto; adapta a cor no tema
+  escuro). Props: `showWordmark`, `animated`.
+- `SupportWhatsApp` (`WhatsAppIcon`, `WhatsAppButton`, `SupportWhatsAppCard`,
+  `WhatsAppFloatingButton`): suporte oficial pelo WhatsApp **+55 (99) 98408-2145**
+  (`https://wa.me/5599984082145`), usado na landing, login/autenticação, configurações do
+  perfil, planos, loja e privacidade.
 - `scrollbar-thin`, `text-balance` para conforto de leitura.
 
 ## 3. Tipografia e formas
@@ -86,7 +91,8 @@ Usado como terceira cor do gradiente, ícones de energia/destaque e detalhes do 
 
 Componentes de marca/layout:
 
-- `Logo.tsx`: símbolo (balão + avião de papel) + wordmark `DMGo.`.
+- `Logo.tsx`: símbolo (arco multicolorido + play azul) + wordmark navy `DMGo`.
+- `SupportWhatsApp.tsx`: ícones/CTAs de suporte via WhatsApp (`wa.me/5599984082145`).
 - `AuthLayout.tsx`: layout de autenticação em duas colunas com painel gradiente, novo mascote
   (`mascote-dmgo.webp`) e slogan.
 - `PrivacySeal.tsx`: selo de privacidade (`variant="compact" | "full"`), reforçando LGPD, APIs
@@ -104,8 +110,8 @@ Componentes de marca/layout:
   processado; evitar dizer “DMs” para a cota).
 - Nunca exibir mensagens técnicas de erro (o cliente da API filtra `fetch`, `mongo`,
   `undefined`, stack, etc.).
-- Identidade de e-mail: remetente `DMGo <no-reply@dmgo.com.br>`, suporte
-  `contato@dmgo.com.br`.
+- Identidade de e-mail: remetente `DMGo <no-reply@dmgo.com.br>`, suporte pelo WhatsApp
+  **+55 (99) 98408-2145** (`https://wa.me/5599984082145`).
 
 ## 6. Acessibilidade
 
@@ -118,16 +124,17 @@ Componentes de marca/layout:
 ## 7. Arquivos de marca
 
 ```
-public/favicon.svg          balão com gradiente teal→azul, avião de papel e ponto âmbar
-public/icon-192.png         ícone PWA 192×192 (novo mascote)
-public/icon-512.png         ícone PWA 512×512 (maskable, novo mascote)
-public/apple-touch-icon.png ícone 180×180 (novo mascote)
-public/og-image.png         imagem Open Graph 1200×630 a partir da ilustração do fluxo
+public/favicon.svg          símbolo DMGo (arco laranja/amarelo/rosa + play azul) em tile branco arredondado
+public/logo-mark.svg        símbolo DMGo isolado em SVG (transparente)
+public/icon-192.png         ícone PWA 192×192 (símbolo DMGo sobre branco)
+public/icon-512.png         ícone PWA 512×512 (maskable, símbolo DMGo sobre branco)
+public/apple-touch-icon.png ícone 180×180 (símbolo DMGo sobre branco)
+public/og-image.png         imagem Open Graph 1200×630 com novo logo, slogan e mascote
 public/mascote-dmgo.webp    novo mascote robô entregador (cabeça cúbica, boné âmbar, corpo branco/teal, emblema de avião de papel) — AuthLayout
 public/vendas/hero-dmgo.webp   ilustração do hero da página de vendas
 public/vendas/fluxo-dmgo.webp  ilustração de fluxo (comentário → robô → DM com link)
-public/meta-app-icon.png    ícone 1024×1024 do app Meta (mascote em close no gradiente navy/teal, sem texto)
+public/meta-app-icon.png    ícone 1024×1024 do app Meta (símbolo DMGo sobre branco, sem texto)
 public/site.webmanifest     nome, tema #0d9488 e descrição
-public/sw.js                service worker (cache do app shell, cache 'dmgo-shell-v1')
+public/sw.js                service worker (cache do app shell, cache 'dmgo-shell-v2')
 index.html                  title, meta description, theme-color #0d9488, canonical/OG https://app.dmgo.com.br/
 ```

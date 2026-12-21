@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { CheckCircle2, MessageCircleHeart, ShieldCheck, Sparkles, Zap } from 'lucide-react'
 import { Logo } from '@/components/Logo'
+import { SupportWhatsAppCard } from '@/components/SupportWhatsApp'
 
 const highlights = [
   {
@@ -28,8 +29,13 @@ export function AuthLayout({ children }: { children: ReactNode }) {
         <div className="flex items-center px-6 py-5">
           <Logo animated />
         </div>
-        <div className="flex flex-1 items-center justify-center px-6 pb-10">
+        <div className="flex flex-1 flex-col items-center justify-center px-6 pb-4">
           <div className="w-full max-w-sm">{children}</div>
+          <SupportWhatsAppCard
+            compact
+            className="mt-6 w-full max-w-sm"
+            message="Olá! Preciso de ajuda para acessar minha conta no DMGo."
+          />
         </div>
         <div className="px-6 pb-6 text-center">
           <Link
