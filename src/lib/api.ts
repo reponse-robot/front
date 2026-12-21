@@ -246,8 +246,19 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify(input),
       }),
-    setPlan: (id: string, plan: string) =>
-      request<User>(`/users/${id}/plan`, { method: 'PATCH', body: JSON.stringify({ plan }) }),
+    setPlan: (id: string, plan: string, options?: { gift?: boolean }) =>
+      request<AdminUser>(`/users/${id}/plan`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          plan,
+          ...(options?.gift !== undefined ? { gift: options.gift } : {}),
+        }),
+      }),
+    setType: (id: string, type: 'user' | 'admin') =>
+      request<AdminUser>(`/users/${id}/type`, {
+        method: 'PATCH',
+        body: JSON.stringify({ type }),
+      }),
   },
 
   socialAccounts: {
