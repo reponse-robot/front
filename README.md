@@ -26,20 +26,32 @@ Scripts:
 
 Configure `VITE_API_URL` com a URL pública da API em produção. Em desenvolvimento, deixe vazio
 (o proxy do Vite encaminha `/api` para `http://localhost:2222`, porta `PORT` da API). Para testar
-OAuth/webhooks com a URL HTTPS do cloudflared, suba o gateway same-site da API
-(`npm run dev:gateway` na API; `npx cloudflared tunnel --url http://localhost:<GATEWAY_PORT>`) e
-abra o front pela URL do túnel — detalhes em `../API/docs/AMBIENTE_E_CONFIGURACAO.md`.
+OAuth/webhooks com a URL HTTPS do ngrok estático, suba o gateway same-site da API
+(`npm run dev:gateway` na API) e abra o front pela URL do túnel — detalhes em
+`../API/docs/AMBIENTE_E_CONFIGURACAO.md`.
+
+Os CTAs de plano usam os links de checkout da Cakto definidos no `.env`:
+`VITE_CHECKOUT_CRIADOR`, `VITE_CHECKOUT_PRO` e `VITE_CHECKOUT_AGENCIA`. Se ficarem vazios, a
+página de vendas leva o visitante para `/cadastro?plano=<código>` e o painel abre um e-mail para o
+suporte com o plano desejado.
 
 ## Funcionalidades
 
-- **Painel** (`/`): resumo, cota mensal de DMs, KPIs, onboarding, gráficos (recurso `analytics`)
-  e atividade recente.
+- **Landing de vendas** (`/assinar`): página pública mobile-first com ilustrações próprias
+  (`public/vendas/hero-comentou.webp` e `fluxo-comentou.webp`), dor, como funciona, recursos,
+  simulador de volume, 3 planos dinâmicos (`GET /catalog/plans`), FAQ e CTA fixo no rodapé no
+  mobile. Visitante em `/` é levado para `/assinar`; usuário logado vê o painel.
+- **Painel** (`/`): resumo, cota mensal de **execuções** (1 execução = 1 comentário processado),
+  KPIs, onboarding, banner de alerta de cota (70/90/100%), gráficos (recurso `analytics` no
+  Pro/Agência) e atividade recente. Autenticado sem plano ativo é redirecionado para `/planos`.
 - **Automações** (`/automacoes`): regras por conta social, gatilho por palavra-chave ou qualquer
   comentário, canal (resposta pública, DM ou ambos), templates com spintax, link rastreável,
   cooldown e ativação. O post específico (opcional) aceita **link completo do Instagram/Facebook
   ou ID**, com botão **Usar este link** (resolve via API e mostra preview) e seletor **Selecionar
   dos últimos posts** da conta (caption, data e tipo); falha na resolução não salva o link cru e
-  falha ao listar posts mantém o preenchimento manual por ID/link.
+  falha ao listar posts mantém o preenchimento manual por ID/link. No modal há **modelos prontos**
+  (link, material, cupom, atendimento, aula), **prévia da conversa** (comentário + DM com spintax
+  e variáveis resolvidos) e, no card, **Duplicar** (cópia pausada para revisão).
 - **Contas conectadas** (`/contas`): conexão automática oficial da Meta (**“Conectar com
   Instagram/Facebook”** → OAuth com seleção de Páginas e Instagram Professional), conexão manual
   como opção secundária “Conexão manual (avançado)”, tokens criptografados na API (AES-256-GCM),
@@ -47,13 +59,14 @@ abra o front pela URL do túnel — detalhes em `../API/docs/AMBIENTE_E_CONFIGUR
   botão automático fica indisponível e a conexão manual continua funcionando.
 - **Links curtos** (`/links`): criação de slugs, cópia da URL, estatísticas de cliques e
   visitantes únicos.
-- **Atividade** (`/atividade`): histórico filtrável e paginado com detalhes de cada interação;
-  exportação CSV da página para planos com `exportData`.
-- **Loja de serviços** (`/loja`): serviços (cursos, orientações, acompanhamentos, consultorias),
-  pedidos e planos.
-- **Meu plano** (`/planos`): plano atual, cota, comparação de recursos e histórico.
-- **Exportar dados** (`/exportar`): PDF, CSV e XLSX gerados no navegador (planos Criador, Pro e
-  Agência; admin só exporta se o plano dele tiver `exportData`).
+- **Atividade** (`/atividade`, recurso `automations`): histórico filtrável e paginado com
+  detalhes de cada interação; exportação CSV da página para planos com `exportData`.
+- **Loja de serviços** (`/loja`, recurso `store`): serviços (cursos, orientações, acompanhamentos,
+  consultorias), pedidos e cards dos 3 planos pagos.
+- **Meu plano** (`/planos`): paywall/plano atual, cota de execuções, comparação de recursos,
+  cards dos 3 planos (Criador, Pro e Agência) com checkout Cakto e histórico.
+- **Exportar dados** (`/exportar`, recurso `exportData`): PDF, CSV e XLSX gerados no navegador
+  (planos Pro e Agência; admin só exporta se o plano dele tiver `exportData`).
 - **Configurações** (`/configuracoes`): perfil, senha, resumo semanal por e-mail, privacidade
   (LGPD) e exclusão de conta.
 - **Gestão** (`/gestao`, admin): serviços, pedidos, usuários (senha manual ou gerada
@@ -68,9 +81,9 @@ abra o front pela URL do túnel — detalhes em `../API/docs/AMBIENTE_E_CONFIGUR
 
 | Rota | Acesso |
 | --- | --- |
-| `/login`, `/cadastro`, `/esqueci-senha`, `/redefinir-senha`, `/validate`, `/privacidade` | público |
-| `/`, `/atividade`, `/planos`, `/configuracoes` | autenticado |
-| `/automacoes` | recurso `automations` |
+| `/login`, `/cadastro`, `/esqueci-senha`, `/redefinir-senha`, `/validate`, `/privacidade`, `/assinar` | público |
+| `/`, `/planos`, `/configuracoes` | autenticado (em `/`, exige plano ativo; sem plano vai para `/planos`) |
+| `/automacoes`, `/atividade` | recurso `automations` |
 | `/contas` | recurso `socialAccounts` |
 | `/links` | recurso `shortLinks` |
 | `/loja` | recurso `store` |
@@ -103,12 +116,12 @@ completa da API está em [`../API/docs/`](../API/docs/).
 
 ```
 FRONT/
-├── public/               favicon, ícones PWA, og-image, manifest, service worker
+├── public/               favicon, ícones PWA, og-image, manifest, service worker, vendas/ (ilustrações)
 ├── src/
 │   ├── components/       ui.tsx, AppShell, AuthLayout, Logo, PlanGate, PrivacySeal
 │   ├── hooks/            usePlanAccess
-│   ├── lib/              api, catalog, exportBundle, format, utils
-│   ├── pages/            Dashboard, Automations, Accounts, Links, Activity, Plans, Store,
+│   ├── lib/              api, catalog, checkout, exportBundle, format, spintax, utils
+│   ├── pages/            Landing, Dashboard, Automations, Accounts, Links, Activity, Plans, Store,
 │   │                     Export, Settings, Admin, Privacy, Login, Register, …
 │   ├── stores/           auth, theme
 │   ├── styles/           globals.css

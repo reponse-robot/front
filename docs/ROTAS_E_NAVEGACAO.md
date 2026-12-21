@@ -8,26 +8,30 @@ diretamente.
 
 | Caminho | Componente | Guard | Observação |
 | --- | --- | --- | --- |
-| `/login` | `Login` | público | e-mail/senha, link “Esqueci a senha” (recuperação por e-mail) e reenvio de verificação quando `EMAIL_NOT_VERIFIED` |
-| `/cadastro` | `Register` | público | cria conta Free e mostra tela “Confirme seu e-mail” |
+| `/login` | `Login` | público | e-mail/senha, link “Esqueci a senha” (recuperação por e-mail), reenvio de verificação quando `EMAIL_NOT_VERIFIED` e link para `/assinar` |
+| `/cadastro` | `Register` | público | cria conta **sem plano** (sentinela `free`), avisa que há 3 planos pagos e mostra tela “Confirme seu e-mail” |
 | `/esqueci-senha` | `ForgotPassword` | público | envia link de redefinição (1h, uso único); em dev mostra o link; resposta é genérica |
 | `/redefinir-senha` | `ResetPassword` | público | lê `?token=` e define nova senha; o backend consome o token atomicamente e o apaga |
-| `/validate` | `ValidateEmail` | público | confirma e-mail via `?token=`, cria sessão e vai ao painel |
-| `/privacidade` | `Privacy` | público | página LGPD; se logado, permite baixar dados e ver resumo |
-| `/` | `Dashboard` | `RequireAuth` | resumo, cota, KPIs, onboarding, analytics (recurso `analytics`) e atividade recente |
-| `/automacoes` | `Automations` | `RequirePlanResource('automations')` | CRUD de automações; `?nova=1` abre o modal de criação |
-| `/contas` | `Accounts` | `RequirePlanResource('socialAccounts')` | contas conectadas, OAuth oficial da Meta (`?oauth=<sessionId>`, `?oauth=error`, `?oauth=empty`), health check, TikTok beta |
+| `/validate` | `ValidateEmail` | público | confirma e-mail via `?token=`, cria sessão e vai ao painel (ou `/planos` se ainda não tiver plano) |
+| `/privacidade` | `Privacy` | público | página LGPD; se logado, permite baixar dados e ver resumo; CTA “Conhecer os planos” → `/assinar` |
+| `/assinar` | `Landing` | público | **página de vendas mobile-first**: hero com ilustração, dor, como funciona, recursos, simulador de volume, 3 planos dinâmicos, FAQ, CTA fixo no mobile |
+| `/` | `HomePage` → `Dashboard` | `RequireAuth` | exige plano ativo (`hasActivePlan`); sem plano redireciona para `/planos`. Com plano: resumo, cota de execuções, KPIs, onboarding, relatórios (`analytics` no Pro/Agência) e atividade recente. Sem token → `/assinar` |
+| `/automacoes` | `Automations` | `RequirePlanResource('automations')` | CRUD de automações; `?nova=1` abre o modal; modelos prontos, prévia da conversa e duplicar |
+| `/contas` | `Accounts` | `RequirePlanResource('socialAccounts')` | contas conectadas, OAuth oficial da Meta (`?oauth=<sessionId>`, `?oauth=error`, `?oauth=empty`), health check, TikTok beta (Pro/Agência) |
 | `/links` | `Links` | `RequirePlanResource('shortLinks')` | links curtos, estatísticas e cliques |
-| `/atividade` | `Activity` | `RequireAuth` | histórico com filtros/paginação; exportação CSV da página exige `exportData` |
-| `/loja` | `Store` | `RequirePlanResource('store')` | serviços da loja, pedidos e planos |
-| `/planos` | `Plans` | `RequireAuth` | plano atual, cota, comparação de recursos, compras |
-| `/exportar` | `Export` | `RequirePlanResource('exportData')` | exportação PDF/CSV/XLSX |
-| `/configuracoes` | `Settings` | `RequireAuth` | abas Perfil, Segurança, Notificações, Privacidade, Conta (`?tab=`) |
+| `/atividade` | `Activity` | `RequirePlanResource('automations')` | histórico com filtros/paginação; exportação CSV da página exige `exportData` (Pro/Agência) |
+| `/loja` | `Store` | `RequirePlanResource('store')` | serviços da loja, pedidos e cards dos 3 planos (CTA checkout/suporte) |
+| `/planos` | `Plans` | `RequireAuth` | paywall/plano atual, cota de execuções, comparação de recursos, cards dos 3 planos com CTA de checkout (`VITE_CHECKOUT_*`; fallback e-mail), compras |
+| `/exportar` | `Export` | `RequirePlanResource('exportData')` | exportação PDF/CSV/XLSX (Pro/Agência) |
+| `/configuracoes` | `Settings` | `RequireAuth` | abas Perfil, Segurança, Notificações, Privacidade, Conta (`?tab=`) — acessível mesmo sem plano (LGPD/gestão da conta) |
 | `/gestao` | `Admin` | `RequireAuth` + `RequireAdmin` | abas Serviços, Pedidos, Usuários, Planos, Fila e webhooks (fila FIFO + Cakto) |
 | `*` | `NotFound` | público | página 404 do Comentou |
 
-`RequireAuth` redireciona para `/login` quando não há token. `RequireAdmin` redireciona para `/`
-quando `user.type !== 'admin'`.
+`RequireAuth` redireciona para `/login` quando não há token — exceto em `/`, que redireciona
+visitantes para `/assinar` (página de vendas). `RequireAdmin` redireciona para `/` quando
+`user.type !== 'admin'`. `HomePage` usa `usePlanAccess()` e, se `hasActivePlan(access)` for
+`false`, redireciona para `/planos` (paywall). `hasActivePlan` = admin **ou** (`isPaid` e
+`plan !== 'free'`).
 
 ## 2. Ordem dos guards
 
@@ -49,7 +53,10 @@ quando `user.type !== 'admin'`.
 - `RequirePlanResource` busca `usePlanAccess()`; somente durante o primeiro carregamento
   (`isLoading`) renderiza os filhos para não piscar. Sem `data` (erro na consulta), mostra
   `LoadError` com retry (fail-closed). Se `canAccessResource(data, resource)` for `false`, mostra
-  `PlanUpgradeGate` com CTA para `/planos`. A API revalida em toda chamada.
+  `PlanUpgradeGate` com CTA para `/planos`. Quando `data` indica **sem plano ativo** (novo usuário
+  ou assinatura vencida/revogada), o gate mostra a variante **“Escolha um plano para liberar o
+  painel”**; quando é um plano ativo sem aquele recurso específico (ex.: Criador em exportação),
+  mostra a variante normal de upgrade. A API revalida em toda chamada.
 - `SessionBootstrap` roda ao montar o app: quando há token, chama `api.users.me()` e atualiza os
   dados do usuário; em `401`/`403` limpa o cache e faz logout (conta bloqueada/expirada/sem
   verificação). Também escuta o evento `comentou:unauthorized`: qualquer chamada da API que
@@ -77,8 +84,13 @@ Sidebar com grupos (desktop fixa; mobile em drawer):
 Outros elementos do shell:
 
 - **Card de cota**: plano atual (`planLabel(access.plan ?? user.plan)`), barra de progresso
-  `monthlyActionsUsed / monthlyQuota` e restante; botão para `/planos`.
-- **Botão “Nova automação”**: leva a `/automacoes?nova=1`.
+  `monthlyActionsUsed / monthlyQuota` em **execuções** e restante; botão para `/planos`. Sem plano
+  ativo mostra “Sem plano ativo” + “Escolher plano →”.
+- **Banner de cota**: quando `quotaState` é `warning` (≥70%), `critical` (≥90%) ou `exceeded`
+  (≥100%), exibe uma faixa acima do conteúdo com o percentual/restante e CTA “Ver planos”; em
+  100% avisa que novas respostas estão pausadas até o próximo ciclo.
+- **Botão “Nova automação”**: com plano ativo leva a `/automacoes?nova=1`; sem plano vira
+  **“Escolher plano”** e leva a `/planos`.
 - **Tema**: `useTheme()` alterna claro/escuro (chave `comentou.theme`).
 - **Menu do usuário**: nome, e-mail, link para Configurações, Privacidade e Sair.
 - **Rodapé**: slogan “Comentou, chegou na DM.” e selo de privacidade compacto.
@@ -117,6 +129,15 @@ Outros elementos do shell:
   `postExternalId: null` (todos os posts). Ao editar uma regra existente, `postInput` inicia com
   o ID atual e a dica lembra que dá para substituir por link ou post recente.
 - Toggle rápido (`PATCH /automations/:id/toggle`) e exclusão com confirmação.
+- **Modelos prontos:** faixa horizontal de cards no topo do modal (link na DM, material/ebook,
+  cupom/oferta, orçamento/atendimento, aula/evento ao vivo); aplicar preenche nome (se vazio),
+  gatilho, palavras-chave, canal, respostas, DM e cooldown, preservando conta/post/link/ativo.
+- **Prévia da conversa:** bloco “Comentário no post” + “Mensagem no direct” com dados de exemplo
+  (`@maria`), spintax resolvido pela primeira opção (`lib/spintax.ts`) e `{{nome}}`/`{{username}}`
+  /`{{link}}` substituídos; se o template usar `{{link}}`, mostra o link curto selecionado ou
+  aviso para selecionar um.
+- **Duplicar automação:** botão `Copy` no card chama `POST /automations/:id/duplicate`; a API cria
+  cópia pausada com sufixo ` (cópia)` e o front abre o modal de edição da cópia para revisar/ativar.
 - `?nova=1` abre o modal automaticamente (link da sidebar).
 
 ### Accounts (`/contas`)
@@ -194,14 +215,34 @@ Outros elementos do shell:
 - Produtos agrupados por tipo (`course`, `orientation`, `mentorship`, `consulting`) com filtro;
   modal de compra que cria pedido (`POST /orders`).
 - Meus pedidos com status, cancelamento e orientação de comprovante por e-mail.
-- Cards de planos com CTA para contratação por e-mail (`contato@comentou.app.br`).
+- Cards dos 3 planos pagos (cota de execuções, contas, preço) com CTA que usa o link de checkout
+  da Cakto quando configurado (`lib/checkout.ts`) e, sem checkout, abre e-mail para o suporte.
 
 ### Plans (`/planos`)
 
-- Plano atual + barra de cota (`usePlanAccess`), recursos inclusos.
-- Cards dos demais planos retornados por `GET /catalog/plans`.
-- Tabela comparativa de recursos (`PLAN_RESOURCE_LABELS`).
-- Histórico de compras/pedidos e assinatura; cancelamento de pedido; CTA de contato.
+- Card de plano atual (ou “Sem plano ativo” com CTA para os planos), cota de execuções
+  (`monthlyUsagePercent`, `quotaState`), contas e validade; para sem plano mostra paywall.
+- Cards dos planos retornados por `GET /catalog/plans` (Criador, Pro e Agência; máximo 3), com
+  preço, cota, contas, benefícios e CTA de checkout (`planCtaHref`, fallback e-mail do suporte).
+  Destaque visual no plano `highlight` (Pro).
+- Tabela comparativa de recursos (`PLAN_RESOURCE_LABELS`), com textos atualizados (execuções;
+  Pro/Agência para relatórios/exportação/TikTok beta).
+- Aviso sobre pagamento Cakto, liberação automática pelo webhook, teto sem cobrança surpresa e
+  renovação mensal; histórico de compras/pedidos e cancelamento de pedido.
+
+### Landing (`/assinar`)
+
+- Página pública de vendas (mobile-first) adaptada da referência do `GERENCIADOR FINANCEIRO`:
+  header sticky com `Logo`, nav por âncoras, `Entrar`/`Ir para o painel` e `Ver planos`;
+  faixa de CTA fixa no rodapé no mobile (`md:hidden`, respeita `safe-area-inset-bottom`).
+- Seções: hero com ilustração própria (`/vendas/hero-comentou.webp`), problema, como funciona
+  (`/vendas/fluxo-comentou.webp`), recursos, simulador de volume (slider de comentários/mês →
+  horas poupadas + plano indicado), planos dinâmicos de `GET /catalog/plans` (fallback local se
+  a API falhar), FAQ em `<details>` e fechamento com CTA.
+- CTAs de planos: visitante → `planCtaHref` (checkout Cakto `VITE_CHECKOUT_CRIADOR/PRO/AGENCIA`
+  ou `/cadastro?plano=...` como fallback); logado → `/planos`.
+- `document.title` e `meta description` ajustados ao entrar e restaurados ao sair; imagens com
+  `loading="lazy"` (exceto hero) e dimensões explícitas.
 
 ### Settings (`/configuracoes`)
 

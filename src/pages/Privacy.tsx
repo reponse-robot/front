@@ -82,8 +82,8 @@ export function Privacy() {
                     Entrar
                   </Button>
                 </Link>
-                <Link to="/cadastro">
-                  <Button size="sm">Criar conta grátis</Button>
+                <Link to="/assinar">
+                  <Button size="sm">Conhecer os planos</Button>
                 </Link>
               </>
             )}
@@ -286,7 +286,7 @@ export function Privacy() {
           <ul className="mt-3 space-y-2 text-sm text-ink-600">
             <li>• O Comentou automatiza respostas a comentários e DMs no Instagram e Facebook usando APIs oficiais.</li>
             <li>• O TikTok está em beta e será liberado quando a integração oficial estiver disponível.</li>
-            <li>• O uso está sujeito à cota mensal de DMs do seu plano e às políticas da Meta.</li>
+            <li>• O uso está sujeito à cota mensal de execuções (comentários processados) do seu plano e às políticas da Meta.</li>
             <li>• Você pode pedir a exportação ou a exclusão dos seus dados a qualquer momento.</li>
             <li>
               • Dúvidas sobre privacidade: <a href="mailto:contato@comentou.app.br" className="font-medium text-brand-700 underline">contato@comentou.app.br</a>.

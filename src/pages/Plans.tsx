@@ -11,10 +11,12 @@ import {
   PLAN_RESOURCE_LABELS,
   SUPPORT_EMAIL,
   formatQuota,
+  hasActivePlan,
   normalizePlan,
   planLabel,
   productTypeLabel,
 } from '@/lib/catalog'
+import { planCtaHref } from '@/lib/checkout'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { useAuth } from '@/stores/auth'
 import type { Plan, PlanResource } from '@/types'
@@ -32,7 +34,7 @@ const RESOURCE_ORDER: PlanResource[] = [
 
 function upgradeMailto(plan: { name: string; monthlyQuota?: number; maxSocialAccounts?: number }): string {
   const details = [
-    typeof plan.monthlyQuota === 'number' ? `${formatQuota(plan.monthlyQuota)} DMs/mês` : null,
+    typeof plan.monthlyQuota === 'number' ? `${formatQuota(plan.monthlyQuota)} execuções/mês` : null,
     typeof plan.maxSocialAccounts === 'number' ? `${plan.maxSocialAccounts} conta(s)` : null,
   ].filter(Boolean)
   const subject = `Quero mudar para o plano ${plan.name}`
@@ -66,6 +68,7 @@ export function Plans() {
   } = useQuery({ queryKey: ['orders', 'mine'], queryFn: api.orders.mine })
 
   const currentCode = normalizePlan(access?.plan ?? user?.plan)
+  const activePlan = hasActivePlan(access)
   const currentPlan = useMemo(
     () => plans.find((plan) => plan.code === currentCode) ?? null,
     [plans, currentCode],
@@ -82,14 +85,11 @@ export function Plans() {
     onError: (error: Error) => toast.error(error.message),
   })
 
-  const quota = access
+  const quota = access && access.monthlyQuota > 0
     ? {
         used: access.monthlyActionsUsed,
         total: access.monthlyQuota,
-        percent:
-          access.monthlyQuota > 0
-            ? Math.min(100, Math.round((access.monthlyActionsUsed / access.monthlyQuota) * 100))
-            : 0,
+        percent: access.monthlyUsagePercent ?? Math.min(100, Math.round((access.monthlyActionsUsed / access.monthlyQuota) * 100)),
       }
     : null
 
@@ -98,7 +98,7 @@ export function Plans() {
       <div className="space-y-6">
         <PageHeader
           title="Meu plano"
-          description="Acompanhe sua cota mensal de DMs, compare os planos e veja suas compras."
+          description="Acompanhe sua cota mensal de execuções, compare os 3 planos e veja suas compras."
         />
         <LoadError
           title="Não foi possível carregar os planos"
@@ -114,7 +114,7 @@ export function Plans() {
     <div className="space-y-6">
       <PageHeader
         title="Meu plano"
-        description="Acompanhe sua cota mensal de DMs, compare os planos e veja suas compras."
+        description="Acompanhe sua cota mensal de execuções, compare os 3 planos e veja suas compras."
       />
 
       {isLoading ? (
@@ -130,24 +130,31 @@ export function Plans() {
               {access?.planName ?? currentPlan?.name ?? planLabel(currentCode)}
             </p>
             <p className="mt-1 text-sm text-brand-900/80">
-              {currentPlan?.tagline ?? 'Comentou, chegou na DM.'}
+              {currentPlan?.tagline ??
+                (activePlan ? 'Comentou, chegou na DM.' : 'Escolha um plano para liberar o painel.')}
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {access?.isAdmin ? <Badge tone="accent">Admin</Badge> : null}
               {access?.expired ? <Badge tone="warning">Assinatura vencida</Badge> : null}
-              {access?.isPaid ? <Badge tone="success">Assinatura ativa</Badge> : null}
+              {activePlan ? (
+                <Badge tone="success">Assinatura ativa</Badge>
+              ) : (
+                <Badge tone="warning">Sem plano ativo</Badge>
+              )}
             </div>
             <p className="mt-4 text-sm font-medium text-brand-900">
               {currentPlan && currentPlan.priceMonthly > 0
                 ? `${formatCurrency(currentPlan.priceMonthly)} por mês`
-                : 'Sem mensalidade'}
+                : activePlan
+                  ? 'Plano administrador'
+                  : 'Nenhuma assinatura ativa'}
             </p>
 
             {quota ? (
               <div className="mt-4 rounded-lg border border-brand-200 bg-surface/70 p-3">
                 <div className="flex items-center justify-between text-xs font-medium text-brand-900">
                   <span className="flex items-center gap-1.5">
-                    <Zap size={13} /> DMs neste mês
+                    <Zap size={13} /> Execuções neste mês
                   </span>
                   <span className="tabular-nums">{quota.percent}%</span>
                 </div>
@@ -156,10 +163,14 @@ export function Plans() {
                   {formatQuota(quota.used)} de {formatQuota(quota.total)} usadas · restam{' '}
                   {formatQuota(access?.monthlyActionsRemaining ?? 0)}
                 </p>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-brand-900/70">
+                  1 execução = 1 comentário processado (resposta pública e/ou DM). Ao atingir 100%, novas respostas
+                  pausam até o próximo ciclo.
+                </p>
               </div>
             ) : null}
 
-            {access ? (
+            {activePlan && access ? (
               <p className="mt-3 flex items-center gap-1.5 text-xs text-brand-900/80">
                 <Users size={13} /> Até {access.maxSocialAccounts} conta(s) conectada(s)
               </p>
@@ -171,14 +182,22 @@ export function Plans() {
               </p>
             ) : null}
 
-            <a href={upgradeMailto(currentPlan ?? ({ name: planLabel(currentCode) } as Plan))} className="mt-4 inline-block">
-              <Button variant="secondary" size="sm">
-                <Mail size={14} /> Falar sobre meu plano
-              </Button>
-            </a>
+            {activePlan ? (
+              <a href={upgradeMailto(currentPlan ?? ({ name: planLabel(currentCode) } as Plan))} className="mt-4 inline-block">
+                <Button variant="secondary" size="sm">
+                  <Mail size={14} /> Falar sobre meu plano
+                </Button>
+              </a>
+            ) : (
+              <a href="#planos" className="mt-4 inline-block">
+                <Button size="sm">
+                  Escolher meu plano <ArrowRight size={14} />
+                </Button>
+              </a>
+            )}
           </Card>
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
+          <div id="planos" className="grid scroll-mt-24 gap-4 sm:grid-cols-2 lg:col-span-2">
             {plans
               .filter((plan) => plan.code !== currentCode)
               .map((plan) => (
@@ -198,11 +217,11 @@ export function Plans() {
                     {plan.highlight ? <Badge tone="accent">Recomendado</Badge> : null}
                   </div>
                   <p className="mt-3 text-lg font-semibold tabular-nums">
-                    {plan.priceMonthly > 0 ? `${formatCurrency(plan.priceMonthly)}/mês` : 'Grátis'}
+                    {plan.priceMonthly > 0 ? `${formatCurrency(plan.priceMonthly)}/mês` : 'Sob consulta'}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
                     <Badge tone="brand">
-                      <Zap size={10} /> {formatQuota(plan.monthlyQuota)} DMs/mês
+                      <Zap size={10} /> {formatQuota(plan.monthlyQuota)} execuções/mês
                     </Badge>
                     <Badge tone="info">
                       <Users size={10} /> {plan.maxSocialAccounts} conta(s)
@@ -215,9 +234,13 @@ export function Plans() {
                       </li>
                     ))}
                   </ul>
-                  <a href={upgradeMailto(plan)} className="mt-4">
-                    <Button variant="secondary" size="sm" className="w-full justify-center">
-                      Quero este plano <ArrowRight size={14} />
+                  <a href={planCtaHref(plan, { loggedIn: true })} className="mt-4">
+                    <Button
+                      variant={plan.highlight ? 'primary' : 'secondary'}
+                      size="sm"
+                      className="w-full justify-center"
+                    >
+                      {activePlan ? `Mudar para ${plan.name}` : `Assinar o ${plan.name}`} <ArrowRight size={14} />
                     </Button>
                   </a>
                 </Card>
@@ -230,8 +253,8 @@ export function Plans() {
         <div className="border-b border-ink-300/50 px-4 py-3">
           <h2 className="text-sm font-semibold">Comparativo de recursos</h2>
           <p className="mt-0.5 text-xs text-ink-500">
-            Todos os planos incluem automações, contas conectadas, links curtos e loja. Criador, Pro e Agência
-            liberam analytics e exportação completa.
+            Todos os planos incluem automações ilimitadas, contas conectadas, links curtos e loja. Pro e Agência
+            liberam relatórios avançados, exportação completa e TikTok em beta (quando liberado).
           </p>
         </div>
         <div className="overflow-x-auto">
@@ -248,7 +271,7 @@ export function Plans() {
             </thead>
             <tbody className="divide-y divide-ink-300/40">
               <tr>
-                <td className="px-4 py-2.5 text-ink-700">DMs por mês</td>
+                <td className="px-4 py-2.5 text-ink-700">Execuções por mês</td>
                 {plans.map((plan) => (
                   <td key={plan.id} className="px-4 py-2.5 text-center font-medium tabular-nums">
                     {formatQuota(plan.monthlyQuota)}
@@ -285,9 +308,10 @@ export function Plans() {
       <Card className="flex items-start gap-3 p-4">
         <ShoppingBag size={18} className="mt-0.5 shrink-0 text-brand-700" />
         <p className="text-xs leading-relaxed text-ink-600">
-          A mudança de plano é feita pelo suporte ({SUPPORT_EMAIL}) ou pela Loja de serviços quando houver um
-          produto de assinatura disponível. O acesso é liberado assim que o pagamento é confirmado e a assinatura
-          vale até o fim do período pago. Precisa de ajuda?{' '}
+          O pagamento é processado pela Cakto (ou combinado pelo suporte em {SUPPORT_EMAIL}). O acesso é liberado
+          automaticamente pelo webhook assim que o pagamento é confirmado, e a assinatura vale até o fim do período
+          pago. O limite mensal de execuções é renovado todo mês; ao atingir 100%, novas respostas pausam até o próximo
+          ciclo ou upgrade, sem cobrança surpresa. Precisa de ajuda?{' '}
           <Link to="/loja" className="font-medium text-brand-700 underline">
             Ver loja
           </Link>

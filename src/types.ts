@@ -62,6 +62,8 @@ export interface Plan {
   updatedAt?: string
 }
 
+export type QuotaState = 'none' | 'ok' | 'warning' | 'critical' | 'exceeded'
+
 export interface PlanAccess {
   plan: string
   billingPlan: string
@@ -77,6 +79,8 @@ export interface PlanAccess {
   monthlyQuota: number
   monthlyActionsUsed: number
   monthlyActionsRemaining: number
+  monthlyUsagePercent: number
+  quotaState: QuotaState
   maxSocialAccounts: number
 }
 

@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom'
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { AppShell } from '@/components/AppShell'
 import { RequirePlanResource } from '@/components/PlanGate'
 import { useAuth } from '@/stores/auth'
+import { usePlanAccess } from '@/hooks/usePlanAccess'
+import { hasActivePlan } from '@/lib/catalog'
 import { api, ApiError } from '@/lib/api'
 import { Login } from '@/pages/Login'
 import { Register } from '@/pages/Register'
@@ -12,6 +14,7 @@ import { ForgotPassword } from '@/pages/ForgotPassword'
 import { ResetPassword } from '@/pages/ResetPassword'
 import { ValidateEmail } from '@/pages/ValidateEmail'
 
+const Landing = lazy(() => import('@/pages/Landing').then((module) => ({ default: module.Landing })))
 const Dashboard = lazy(() => import('@/pages/Dashboard').then((module) => ({ default: module.Dashboard })))
 const Automations = lazy(() => import('@/pages/Automations').then((module) => ({ default: module.Automations })))
 const Accounts = lazy(() => import('@/pages/Accounts').then((module) => ({ default: module.Accounts })))
@@ -78,8 +81,23 @@ function SessionBootstrap() {
 
 function RequireAuth() {
   const token = useAuth((state) => state.token)
-  if (!token) return <Navigate to="/login" replace />
+  const location = useLocation()
+  if (!token) {
+    // A raiz do domínio é a página de vendas para quem ainda não entrou.
+    return <Navigate to={location.pathname === '/' ? '/assinar' : '/login'} replace />
+  }
   return <Outlet />
+}
+
+/**
+ * A raiz (`/`) é o painel para quem tem plano ativo e o paywall para quem
+ * está autenticado sem assinatura (novo cadastro, assinatura vencida/revogada).
+ */
+function HomePage() {
+  const { data: access, isLoading } = usePlanAccess()
+  if (isLoading) return <PageLoader />
+  if (access && !hasActivePlan(access)) return <Navigate to="/planos" replace />
+  return <Dashboard />
 }
 
 function RequireAdmin() {
@@ -101,10 +119,12 @@ export default function App() {
             <Route path="/redefinir-senha" element={<ResetPassword />} />
             <Route path="/validate" element={<ValidateEmail />} />
             <Route path="/privacidade" element={<Privacy />} />
+            {/* Página de vendas pública (mobile-first) */}
+            <Route path="/assinar" element={<Landing />} />
 
             <Route element={<RequireAuth />}>
               <Route element={<AppShell />}>
-                <Route index element={<Dashboard />} />
+                <Route index element={<HomePage />} />
                 <Route
                   path="automacoes"
                   element={
@@ -129,7 +149,14 @@ export default function App() {
                     </RequirePlanResource>
                   }
                 />
-                <Route path="atividade" element={<ActivityPage />} />
+                <Route
+                  path="atividade"
+                  element={
+                    <RequirePlanResource resource="automations">
+                      <ActivityPage />
+                    </RequirePlanResource>
+                  }
+                />
                 <Route
                   path="loja"
                   element={

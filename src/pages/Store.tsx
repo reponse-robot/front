@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
+import { planCtaHref } from '@/lib/checkout'
 import {
   ORDER_STATUS_LABELS,
   ORDER_STATUS_TONES,
@@ -23,16 +24,10 @@ import {
   productTypeLabel,
 } from '@/lib/catalog'
 import { formatCurrency, formatDate } from '@/lib/format'
-import type { Plan, Product, ProductType } from '@/types'
+import type { Product, ProductType } from '@/types'
 import { Badge, Button, Card, EmptyState, LoadError, Modal, PageHeader, Skeleton } from '@/components/ui'
 
 const TYPE_ORDER: ProductType[] = ['course', 'orientation', 'mentorship', 'consulting']
-
-function planMailto(plan: Plan): string {
-  const subject = `Quero assinar o plano ${plan.name}`
-  const body = `Olá! Quero assinar o Comentou ${plan.name} (${formatCurrency(plan.priceMonthly)}/mês, ${formatQuota(plan.monthlyQuota)} DMs/mês). Como faço?`
-  return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
-}
 
 export function Store() {
   const queryClient = useQueryClient()
@@ -224,11 +219,12 @@ export function Store() {
         <div>
           <h2 className="text-sm font-semibold">Planos do Comentou</h2>
           <p className="mt-1 text-xs text-ink-500">
-            Assinatura mensal com cota de DMs, contas conectadas e recursos conforme o plano.
+            Assinatura mensal com cota de execuções, contas conectadas e recursos conforme o plano.
           </p>
-          <div className="mt-3 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-3 grid gap-4 md:grid-cols-3">
             {[...activePlans]
-              .sort((a, b) => a.priceMonthly - b.priceMonthly)
+              .filter((plan) => plan.code !== 'free')
+              .sort((a, b) => (a.position ?? 0) - (b.position ?? 0) || a.priceMonthly - b.priceMonthly)
               .map((plan) => (
                 <Card
                   key={plan.id}
@@ -236,14 +232,14 @@ export function Store() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <p className="font-display text-base font-semibold">{plan.name}</p>
-                    {plan.highlight ? <Badge tone="accent">Recomendado</Badge> : null}
+                    {plan.highlight ? <Badge tone="accent">Mais escolhido</Badge> : null}
                   </div>
                   <p className="mt-1 text-xs text-ink-500">{plan.tagline}</p>
                   <p className="mt-3 text-lg font-semibold tabular-nums">
-                    {plan.priceMonthly > 0 ? `${formatCurrency(plan.priceMonthly)}/mês` : 'Grátis'}
+                    {plan.priceMonthly > 0 ? `${formatCurrency(plan.priceMonthly)}/mês` : 'Sob consulta'}
                   </p>
                   <p className="mt-2 text-xs text-ink-600">
-                    {formatQuota(plan.monthlyQuota)} DMs/mês · {plan.maxSocialAccounts} conta(s)
+                    {formatQuota(plan.monthlyQuota)} execuções/mês · {plan.maxSocialAccounts} conta(s)
                   </p>
                   <ul className="mt-2 flex-1 space-y-1">
                     {plan.features.slice(0, 4).map((feature) => (
@@ -252,8 +248,12 @@ export function Store() {
                       </li>
                     ))}
                   </ul>
-                  <a href={planMailto(plan)} className="mt-3">
-                    <Button variant="secondary" size="sm" className="w-full justify-center">
+                  <a href={planCtaHref(plan, { loggedIn: true })} className="mt-3">
+                    <Button
+                      variant={plan.highlight ? 'primary' : 'secondary'}
+                      size="sm"
+                      className="w-full justify-center"
+                    >
                       <Mail size={13} /> Quero este plano
                     </Button>
                   </a>

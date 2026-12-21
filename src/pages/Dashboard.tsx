@@ -34,6 +34,7 @@ import {
   PLAN_RESOURCE_LABELS,
   formatQuota,
   planLabel,
+  quotaStateFromPercent,
 } from '@/lib/catalog'
 import { formatDateTime, formatNumber, formatRelative } from '@/lib/format'
 import { Badge, Button, Card, EmptyState, LoadError, PageHeader, Progress, Skeleton, StatCard } from '@/components/ui'
@@ -97,7 +98,13 @@ export function Dashboard() {
   }
 
   const quotaPercent = summary?.quota.percent ?? 0
-  const quotaTone = quotaPercent >= 95 ? 'danger' : quotaPercent >= 80 ? 'warning' : 'brand'
+  const quotaState = quotaStateFromPercent(quotaPercent, summary?.quota.monthlyQuota ?? 0)
+  const quotaTone =
+    quotaState === 'exceeded' || quotaState === 'critical'
+      ? 'danger'
+      : quotaState === 'warning'
+        ? 'warning'
+        : 'brand'
   const hasAccounts = (summary?.counts.socialAccounts ?? 0) > 0
   const hasAutomations = (summary?.counts.automations ?? 0) > 0
 
@@ -164,10 +171,10 @@ export function Dashboard() {
             </div>
             <p className="mt-2 font-display text-2xl font-semibold tabular-nums">
               {formatQuota(summary?.quota.used ?? 0)}{' '}
-              <span className="text-base font-normal text-ink-500">/ {formatQuota(summary?.quota.monthlyQuota ?? 0)} DMs neste mês</span>
+              <span className="text-base font-normal text-ink-500">/ {formatQuota(summary?.quota.monthlyQuota ?? 0)} execuções neste mês</span>
             </p>
             <p className="mt-1 text-xs text-ink-500">
-              Período {summary?.quota.periodKey ?? '—'} · restam {formatQuota(summary?.quota.remaining ?? 0)} ações antes do limite mensal.
+              Período {summary?.quota.periodKey ?? '—'} · restam {formatQuota(summary?.quota.remaining ?? 0)} execuções antes do limite mensal.
             </p>
           </div>
           <div className="w-full max-w-sm">
@@ -178,7 +185,17 @@ export function Dashboard() {
               <span className="tabular-nums">{quotaPercent}%</span>
             </div>
             <Progress value={quotaPercent} tone={quotaTone} className="h-2.5" markers />
-            {quotaPercent >= 80 ? (
+            {quotaState === 'exceeded' ? (
+              <p className="mt-2 text-[11px] font-medium text-red-700">
+                Cota mensal atingida: novas execuções ficam pausadas até o próximo ciclo. Faça upgrade para continuar
+                agora.
+              </p>
+            ) : quotaState === 'critical' ? (
+              <p className="mt-2 text-[11px] font-medium text-red-700">
+                Você já usou {quotaPercent}% da cota. Restam {formatQuota(summary?.quota.remaining ?? 0)} execuções —
+                considere fazer upgrade para não perder comentários.
+              </p>
+            ) : quotaState === 'warning' ? (
               <p className="mt-2 text-[11px] text-amber-700">
                 Você já usou {quotaPercent}% da cota. Considere fazer upgrade para não perder comentários.
               </p>
@@ -367,10 +384,10 @@ export function Dashboard() {
               <TrendingUp size={18} />
             </span>
             <div>
-              <p className="text-sm font-semibold">Analytics avançado</p>
+              <p className="text-sm font-semibold">Relatórios avançados</p>
               <p className="mt-0.5 text-xs text-ink-500">
-                {PLAN_RESOURCE_LABELS.analytics} está disponível nos planos Criador, Pro e Agência: séries diárias,
-                ranking de automações e links.
+                {PLAN_RESOURCE_LABELS.analytics} está disponível nos planos Pro e Agência: séries diárias, ranking
+                de automações, links com mais cliques e desempenho por plataforma.
               </p>
             </div>
           </div>

@@ -15,10 +15,10 @@ export const PLAN_RESOURCE_LABELS: PlanResourceLabels = {
   automations: 'Automações de comentário',
   socialAccounts: 'Contas sociais conectadas',
   shortLinks: 'Links curtos rastreados',
-  analytics: 'Analytics avançado',
+  analytics: 'Relatórios e métricas avançadas',
   tiktokBeta: 'TikTok (beta)',
   store: 'Loja de serviços',
-  exportData: 'Exportação de dados',
+  exportData: 'Exportação completa de dados',
 }
 
 export const PRODUCT_TYPE_LABELS: Record<ProductType, string> = {
@@ -74,7 +74,7 @@ export const PLATFORM_LABELS: Record<SocialPlatform, string> = {
 }
 
 const PLAN_LABELS: Record<string, string> = {
-  free: 'Free',
+  free: 'Sem plano',
   criador: 'Criador',
   pro: 'Pro',
   agencia: 'Agência',
@@ -108,7 +108,21 @@ export function canAccessResource(
 }
 
 export const EXPORT_UPGRADE_HINT =
-  'A exportação completa está disponível nos planos Criador, Pro e Agência.'
+  'A exportação completa está disponível nos planos Pro e Agência.'
+
+/** Verifica se o usuário tem um plano comercial ativo (ou é admin). */
+export function hasActivePlan(access: PlanAccess | null | undefined): boolean {
+  if (!access) return false
+  return access.isAdmin || (access.isPaid && access.plan !== 'free')
+}
+
+export function quotaStateFromPercent(percent: number, quota: number): 'none' | 'ok' | 'warning' | 'critical' | 'exceeded' {
+  if (!Number.isFinite(quota) || quota <= 0) return 'none'
+  if (percent >= 100) return 'exceeded'
+  if (percent >= 90) return 'critical'
+  if (percent >= 70) return 'warning'
+  return 'ok'
+}
 
 export function formatQuota(value: number): string {
   return new Intl.NumberFormat('pt-BR').format(Number.isFinite(value) ? value : 0)

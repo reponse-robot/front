@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import {
   Bot,
+  Copy,
   Link2,
   MessageSquareText,
   Pencil,
@@ -10,12 +11,15 @@ import {
   Power,
   PowerOff,
   RefreshCw,
+  Send,
+  Sparkles,
   Trash2,
   Zap,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { PLATFORM_LABELS } from '@/lib/catalog'
+import { renderPreviewTemplate } from '@/lib/spintax'
 import { formatDate, formatDateTime } from '@/lib/format'
 import type {
   ActionChannel,
@@ -59,6 +63,90 @@ const CHANNEL_LABELS: Record<ActionChannel, string> = {
   DIRECT_MESSAGE: 'Só DM',
   BOTH: 'Resposta pública + DM',
 }
+
+interface AutomationPreset {
+  id: string
+  label: string
+  description: string
+  name: string
+  triggerType: TriggerType
+  keywords: string
+  actionChannel: ActionChannel
+  publicTemplates: string
+  dmTemplates: string
+  cooldownMinutes: string
+}
+
+/**
+ * Modelos prontos inspirados nas automações mais usadas por criadores e
+ * infoprodutores. Preenchem os textos na hora; o usuário ajusta como quiser.
+ */
+const PRESETS: AutomationPreset[] = [
+  {
+    id: 'link',
+    label: 'Link na DM',
+    description: 'Resposta pública + link curto',
+    name: 'Comentou a palavra → link na DM',
+    triggerType: 'COMMENT_KEYWORD',
+    keywords: 'link, quero, eu quero',
+    actionChannel: 'BOTH',
+    publicTemplates: 'Já te mandei no direct! 💌',
+    dmTemplates: '{Oi|Olá}, {{nome}}! Aqui está o link que prometi: {{link}}',
+    cooldownMinutes: '2',
+  },
+  {
+    id: 'material',
+    label: 'Material / ebook',
+    description: 'Entrega de guia, aula ou arquivo',
+    name: 'Quero o material',
+    triggerType: 'COMMENT_KEYWORD',
+    keywords: 'material, ebook, baixar, quero',
+    actionChannel: 'BOTH',
+    publicTemplates: 'Te enviei o material no direct 📩',
+    dmTemplates:
+      '{Oi|Olá}, {{nome}}! Aqui está o material completo que prometi: {{link}}\nSe precisar de mais alguma coisa, é só responder por aqui.',
+    cooldownMinutes: '10',
+  },
+  {
+    id: 'cupom',
+    label: 'Cupom / oferta',
+    description: 'Desconto ou condição especial',
+    name: 'Quero o cupom / oferta',
+    triggerType: 'COMMENT_KEYWORD',
+    keywords: 'cupom, desconto, preço, valor',
+    actionChannel: 'BOTH',
+    publicTemplates: 'Te mandei os detalhes no direct ✨',
+    dmTemplates:
+      '{Oi|Olá}, {{nome}}! Aqui está o cupom/oferta que comentei: {{link}}\nCorre que é por tempo limitado!',
+    cooldownMinutes: '5',
+  },
+  {
+    id: 'atendimento',
+    label: 'Orçamento / atendimento',
+    description: 'Responde qualquer comentário e chama no direct',
+    name: 'Comentou → atendimento no direct',
+    triggerType: 'COMMENT_ANY',
+    keywords: '',
+    actionChannel: 'BOTH',
+    publicTemplates: 'Te chamei no direct para te atender melhor 💬',
+    dmTemplates:
+      '{Oi|Olá}, {{nome}}! Vi seu comentário e vou te ajudar por aqui. Pode me contar o que você precisa?',
+    cooldownMinutes: '30',
+  },
+  {
+    id: 'aula',
+    label: 'Aula / evento ao vivo',
+    description: 'Inscrição para aula, live ou workshop',
+    name: 'Inscrição na aula ao vivo',
+    triggerType: 'COMMENT_KEYWORD',
+    keywords: 'aula, live, inscrição, participar',
+    actionChannel: 'BOTH',
+    publicTemplates: 'Te mandei o link da aula no direct 🎬',
+    dmTemplates:
+      '{Oi|Olá}, {{nome}}! Aqui está o link para se inscrever na aula ao vivo: {{link}}\nTe vejo lá!',
+    cooldownMinutes: '5',
+  },
+]
 
 interface AutomationForm {
   id: string | null
@@ -173,6 +261,47 @@ export function Automations() {
     retry: false,
   })
   const recentPosts = postsQuery.data?.posts ?? []
+
+  // Prévia da conversa no modal: resolve spintax e variáveis com dados de exemplo.
+  const preview = useMemo(() => {
+    if (!form) return null
+    const link = form.shortLinkId ? linkMap.get(form.shortLinkId) : null
+    const vars = { nome: 'maria', username: 'maria', link: link?.shortUrl }
+    const publicLine = lines(form.publicTemplates)[0] ?? ''
+    const dmLine = lines(form.dmTemplates)[0] ?? ''
+    const keyword =
+      form.triggerType === 'COMMENT_KEYWORD'
+        ? form.keywords.split(',')[0]?.trim() || 'quero'
+        : 'quero'
+    return {
+      keyword,
+      publicText: publicLine ? renderPreviewTemplate(publicLine, vars) : '',
+      dmText: dmLine ? renderPreviewTemplate(dmLine, vars) : '',
+      linkUrl: link?.shortUrl ?? null,
+      dmUsesLink: dmLine.includes('{{link}}') || dmLine.includes('{{ link }}'),
+    }
+  }, [form, linkMap])
+
+  const wantsPublic = form?.actionChannel === 'PUBLIC_REPLY' || form?.actionChannel === 'BOTH'
+  const wantsDm = form?.actionChannel === 'DIRECT_MESSAGE' || form?.actionChannel === 'BOTH'
+
+  function applyPreset(preset: AutomationPreset) {
+    setFormError('')
+    setForm((prev) =>
+      prev
+        ? {
+            ...prev,
+            name: prev.name.trim() ? prev.name : preset.name,
+            triggerType: preset.triggerType,
+            keywords: preset.keywords,
+            actionChannel: preset.actionChannel,
+            publicTemplates: preset.publicTemplates,
+            dmTemplates: preset.dmTemplates,
+            cooldownMinutes: preset.cooldownMinutes,
+          }
+        : prev,
+    )
+  }
 
   function resetPostState() {
     setPostResolveError('')
@@ -304,6 +433,18 @@ export function Automations() {
       toast.success(updated.isActive ? 'Automação ativada.' : 'Automação pausada.')
       void queryClient.invalidateQueries({ queryKey: ['automations'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const duplicate = useMutation({
+    mutationFn: (id: string) => api.automations.duplicate(id),
+    onSuccess: (created) => {
+      toast.success('Automação duplicada como pausada. Revise o texto e ative quando quiser.')
+      void queryClient.invalidateQueries({ queryKey: ['automations'] })
+      setFormError('')
+      resetPostState()
+      setForm(toForm(created))
     },
     onError: (error: Error) => toast.error(error.message),
   })
@@ -466,10 +607,21 @@ export function Automations() {
                         setForm(toForm(rule))
                       }}
                       aria-label="Editar automação"
+                      title="Editar"
                     >
                       <Pencil size={15} />
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => setDeleting(rule)} aria-label="Remover automação">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => duplicate.mutate(rule.id)}
+                      disabled={duplicate.isPending}
+                      aria-label="Duplicar automação"
+                      title="Duplicar (cria uma cópia pausada)"
+                    >
+                      <Copy size={15} />
+                    </Button>
+                    <Button variant="ghost" size="icon" onClick={() => setDeleting(rule)} aria-label="Remover automação" title="Remover">
                       <Trash2 size={15} className="text-red-500" />
                     </Button>
                   </div>
@@ -553,6 +705,28 @@ export function Automations() {
       >
         {form ? (
           <form id="automation-form" onSubmit={onSubmit} className="space-y-4">
+            <div>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-800">
+                  <Sparkles size={13} className="text-brand-600" /> Modelos prontos
+                </p>
+                <span className="text-[11px] text-ink-500">toque para preencher e ajuste como quiser</span>
+              </div>
+              <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-2 sm:flex-wrap sm:overflow-visible">
+                {PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => applyPreset(preset)}
+                    className="w-44 shrink-0 rounded-xl border border-ink-300/70 bg-canvas px-3 py-2.5 text-left transition-colors hover:border-brand-400 hover:bg-brand-50/60 sm:w-auto sm:min-w-[150px]"
+                  >
+                    <span className="block text-xs font-semibold text-ink-900">{preset.label}</span>
+                    <span className="mt-0.5 block text-[11px] leading-snug text-ink-500">{preset.description}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Nome da automação" htmlFor="automation-name">
                 <Input
@@ -802,6 +976,91 @@ export function Automations() {
                 />
               </Field>
             ) : null}
+
+            {/* Prévia da conversa (comentário + DM) */}
+            <div className="rounded-xl border border-ink-300/60 bg-canvas p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-800">
+                  <Sparkles size={13} className="text-brand-600" /> Prévia da conversa
+                </p>
+                <span className="text-[11px] text-ink-500">exemplo com @maria</span>
+              </div>
+
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-ink-300/50 bg-surface p-3">
+                  <p className="text-[11px] font-medium text-ink-500">Comentário no post</p>
+                  <div className="mt-2 flex items-start gap-2">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-100 text-xs font-semibold text-brand-800">
+                      M
+                    </span>
+                    <div className="min-w-0 rounded-2xl rounded-tl-md bg-canvas px-3 py-2 text-xs">
+                      <p className="font-semibold text-ink-800">maria</p>
+                      <p className="mt-0.5 whitespace-pre-line break-words text-ink-700">{preview?.keyword || 'quero'}</p>
+                    </div>
+                  </div>
+                  {wantsPublic ? (
+                    preview?.publicText ? (
+                      <div className="ml-9 mt-2 flex items-start gap-2">
+                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-ink-900 text-[11px] font-semibold text-white">
+                          C
+                        </span>
+                        <div className="min-w-0 rounded-2xl rounded-tl-md bg-brand-50 px-3 py-2 text-xs">
+                          <p className="font-semibold text-brand-900">
+                            sua_conta <span className="font-normal text-brand-700">· Autor</span>
+                          </p>
+                          <p className="mt-0.5 whitespace-pre-line break-words text-brand-900/80">
+                            {preview.publicText}
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="ml-9 mt-2 text-[11px] text-ink-500">
+                        Escreva uma resposta pública acima para ver a prévia.
+                      </p>
+                    )
+                  ) : null}
+                </div>
+
+                <div className="rounded-xl border border-ink-300/50 bg-surface p-3">
+                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-ink-500">
+                    <Send size={12} /> Mensagem no direct
+                  </p>
+                  {wantsDm ? (
+                    preview?.dmText ? (
+                      <div className="mt-2 flex items-end gap-2">
+                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-600 text-[11px] font-semibold text-white">
+                          C
+                        </span>
+                        <div className="min-w-0 max-w-[85%] rounded-2xl rounded-bl-md bg-brand-600 px-3 py-2 text-xs text-white">
+                          <p className="whitespace-pre-line break-words">{preview.dmText}</p>
+                          {preview.dmUsesLink ? (
+                            <p className="mt-2 inline-flex max-w-full items-center gap-1 truncate rounded-full bg-white/15 px-2 py-1 text-[10px] font-medium text-white">
+                              <Link2 size={10} className="shrink-0" />
+                              <span className="truncate">
+                                {preview.linkUrl ?? 'selecione um link curto abaixo'}
+                              </span>
+                            </p>
+                          ) : null}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-[11px] text-ink-500">
+                        Escreva uma mensagem direta acima para ver a prévia.
+                      </p>
+                    )
+                  ) : (
+                    <p className="mt-2 text-[11px] text-ink-500">
+                      Este canal não envia DM. Escolha “Só DM” ou “Resposta pública + DM” para incluir.
+                    </p>
+                  )}
+                  {form.shortLinkId && form.dmTemplates.includes('{{link}}') ? (
+                    <p className="mt-3 text-[10px] leading-relaxed text-ink-500">
+                      O envio real substitui {'{{link}}'} pelo link curto selecionado e conta os cliques.
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Link curto para a DM" htmlFor="automation-link">

@@ -179,8 +179,8 @@ const EMPTY_PLAN_FORM: PlanForm = {
   code: '',
   name: '',
   tagline: '',
-  priceMonthly: '0',
-  monthlyQuota: '250',
+  priceMonthly: '39.90',
+  monthlyQuota: '5000',
   maxSocialAccounts: '1',
   features: '',
   resources: { ...DEFAULT_PLAN_RESOURCES },
@@ -266,7 +266,7 @@ const EMPTY_USER_FORM: UserForm = {
   email: '',
   password: '',
   type: 'user',
-  plan: 'free',
+  plan: 'criador',
   status: 'active',
   sendCredentials: true,
 }
@@ -424,20 +424,25 @@ export function Admin() {
   }, [users, search])
 
   const planOptions = useMemo(
-    () =>
-      plans.length > 0
-        ? plans.map((plan) => ({
-            code: plan.code,
-            name: plan.active ? plan.name : `${plan.name} (inativo)`,
-          }))
+    () => [
+      { code: 'free', name: 'Sem plano (sem acesso)' },
+      ...(plans.length > 0
+        ? plans
+            .filter((plan) => plan.code !== 'free')
+            .map((plan) => ({
+              code: plan.code,
+              name: plan.active ? plan.name : `${plan.name} (inativo)`,
+            }))
         : [
-            { code: 'free', name: 'Free' },
             { code: 'criador', name: 'Criador' },
             { code: 'pro', name: 'Pro' },
             { code: 'agencia', name: 'Agência' },
-          ],
+          ]),
+    ],
     [plans],
   )
+  const activePlanCount = plans.filter((plan) => plan.active && plan.code !== 'free').length
+  const atPlanLimit = activePlanCount >= 3
 
   const runQueue = useMutation({
     mutationFn: (batches: number) => api.queue.run(batches),
@@ -768,7 +773,7 @@ export function Admin() {
     mutationFn: api.plan.expire,
     onSuccess: (result) => {
       toast.success(
-        `Verificação concluída: ${result.downgraded} conta(s) voltaram ao Free · ${result.skippedAdmin} admin(s) preservado(s).`,
+        `Verificação concluída: ${result.downgraded} conta(s) voltaram para sem plano · ${result.skippedAdmin} admin(s) preservado(s) · ${result.skippedManual} liberação(ões) manual(is) preservada(s).`,
       )
       void queryClient.invalidateQueries({ queryKey: ['users', 'all'] })
       void queryClient.invalidateQueries({ queryKey: ['plan', 'access'] })
@@ -787,12 +792,12 @@ export function Admin() {
       setPlanError('Código inválido: use minúsculas, números, - ou _ (2 a 32 caracteres).')
       return
     }
-    if (parseDecimalInput(planForm.priceMonthly) === null) {
-      setPlanError('Informe um preço mensal válido (0 ou mais).')
+    if (parseDecimalInput(planForm.priceMonthly) === null || (parseDecimalInput(planForm.priceMonthly) ?? 0) <= 0) {
+      setPlanError('Informe um preço mensal maior que zero. Não existe plano gratuito.')
       return
     }
-    if (parseIntegerInput(planForm.monthlyQuota, 0) === null) {
-      setPlanError('Informe a cota mensal de DMs como número inteiro maior ou igual a zero.')
+    if (parseIntegerInput(planForm.monthlyQuota, 1) === null) {
+      setPlanError('Informe a cota mensal de execuções como número inteiro maior ou igual a 1.')
       return
     }
     if (parseIntegerInput(planForm.maxSocialAccounts, 1) === null) {
@@ -802,6 +807,17 @@ export function Admin() {
     if (parseIntegerInput(planForm.position, 0) === null) {
       setPlanError('Informe a posição como número inteiro maior ou igual a zero.')
       return
+    }
+    if (!planForm.id && atPlanLimit) {
+      setPlanError('Limite de 3 planos comerciais ativos atingido. Desative ou remova um plano antes de criar outro.')
+      return
+    }
+    if (planForm.id && planForm.active) {
+      const found = plans.find((plan) => plan.id === planForm.id)
+      if (found && !found.active && activePlanCount >= 3) {
+        setPlanError('Limite de 3 planos comerciais ativos atingido. Desative outro plano antes de reativar este.')
+        return
+      }
     }
     setPlanError('')
     savePlan.mutate(planForm)
@@ -1655,21 +1671,27 @@ export function Admin() {
               <div>
                 <p className="text-sm font-semibold">Planos</p>
                 <p className="text-xs text-ink-500">
-                  Cada plano define cota mensal de DMs, limite de contas e recursos. Free, Criador, Pro e Agência
-                  são os planos do catálogo; admin não paga e tem tudo, exceto exportação (que depende do plano).
+                  Até 3 planos comerciais ativos e todos pagos (Criador, Pro e Agência). Cada plano define preço, cota
+                  mensal de execuções, limite de contas e recursos. Admin não paga e tem tudo, exceto exportação (que
+                  depende do plano).
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <Button
                   variant="secondary"
                   size="sm"
                   onClick={() => expireSubscriptions.mutate()}
                   disabled={expireSubscriptions.isPending}
-                  title="Rebaixa para o Free quem está com assinatura vencida"
+                  title="Rebaixa para sem plano quem está com assinatura vencida"
                 >
                   <RefreshCw size={15} /> Verificar assinaturas
                 </Button>
-                <Button size="sm" onClick={() => setPlanForm({ ...EMPTY_PLAN_FORM })}>
+                <Button
+                  size="sm"
+                  onClick={() => setPlanForm({ ...EMPTY_PLAN_FORM })}
+                  disabled={atPlanLimit}
+                  title={atPlanLimit ? 'Limite de 3 planos comerciais ativos atingido' : 'Criar plano'}
+                >
                   <Plus size={15} /> Novo plano
                 </Button>
               </div>
@@ -1710,13 +1732,13 @@ export function Admin() {
                           <Badge tone="neutral">
                             {enabledCount}/{totalResources} recursos
                           </Badge>
-                          <Badge tone="info">{formatNumber(plan.monthlyQuota ?? 0)} DMs/mês</Badge>
+                          <Badge tone="info">{formatNumber(plan.monthlyQuota ?? 0)} execuções/mês</Badge>
                           <Badge tone="neutral">{plan.maxSocialAccounts ?? 1} conta(s)</Badge>
                         </div>
                         <p className="truncate text-xs text-ink-500">{plan.tagline || 'Sem descrição'}</p>
                       </div>
                       <span className="text-sm font-medium tabular-nums">
-                        {plan.priceMonthly === 0 ? 'Grátis' : `${formatCurrency(plan.priceMonthly)}/mês`}
+                        {plan.priceMonthly > 0 ? `${formatCurrency(plan.priceMonthly)}/mês` : 'Sem preço'}
                       </span>
                       <Button
                         variant="ghost"
@@ -2184,7 +2206,7 @@ export function Admin() {
           setPlanError('')
         }}
         title={planForm?.id ? 'Editar plano' : 'Novo plano'}
-        description="O código é o nível aplicado ao usuário. Free nunca exporta; exportação exige o recurso ligado."
+        description="São permitidos até 3 planos comerciais ativos, todos pagos. O código é o nível aplicado ao usuário; o valor 'free' é reservado para 'sem plano'."
         width="max-w-2xl"
         footer={
           <>
@@ -2259,9 +2281,9 @@ export function Admin() {
 
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
-                label="Cota mensal de DMs"
+                label="Cota mensal de execuções"
                 htmlFor="plan-quota"
-                hint="Ações de resposta/DM permitidas por mês (0 = sem cota)."
+                hint="Execuções permitidas por mês (1 execução = 1 comentário processado). Deve ser maior que zero."
               >
                 <Input
                   id="plan-quota"
@@ -2296,8 +2318,8 @@ export function Admin() {
             <div className="rounded-lg border border-ink-300/60 bg-canvas p-3">
               <p className="text-sm font-medium text-ink-800">Recursos incluídos</p>
               <p className="mt-0.5 text-xs text-ink-500">
-                Ligue o que este plano pode acessar. O Free nunca deve liberar analytics nem exportação; exportação
-                também não é liberada por bypass de admin.
+                Ligue o que este plano pode acessar. O plano Criador não inclui relatórios avançados, exportação nem
+                TikTok beta (eles ficam no Pro e na Agência). Exportação não tem bypass de admin.
               </p>
               <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {Object.entries(resourceLabels).map(([key, label]) => (

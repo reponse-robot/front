@@ -97,7 +97,8 @@ Componentes de marca/layout:
 - Português do Brasil, direto e acolhedor, foco em criadores e infoprodutores.
 - Exemplos de tom: “Comentou, chegou na DM.”, “Conecte suas contas”, “Sua cota deste mês”.
 - Termos consistentes: **automação**, **conta conectada**, **link curto**, **atividade**,
-  **loja de serviços**, **plano**, **cota mensal de DMs**.
+  **loja de serviços**, **plano**, **cota mensal de execuções** (1 execução = 1 comentário
+  processado; evitar dizer “DMs” para a cota).
 - Nunca exibir mensagens técnicas de erro (o cliente da API filtra `fetch`, `mongo`,
   `undefined`, stack, etc.).
 - Identidade de e-mail: remetente `Comentou <no-reply@comentou.app.br>`, suporte

@@ -115,6 +115,10 @@ export function Register() {
     <AuthLayout>
       <h1 className="text-2xl font-semibold">Criar conta</h1>
       <p className="mt-1 text-sm text-ink-500">Leva menos de um minuto. Nome, e-mail e senha.</p>
+      <p className="mt-3 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-xs leading-relaxed text-brand-900">
+        O Comentou tem 3 planos pagos, sem plano gratuito. Depois de confirmar o e-mail, você escolhe o seu plano para
+        liberar o painel.
+      </p>
 
       <form className="mt-7 space-y-4" onSubmit={onSubmit} noValidate>
         <Field label="Nome" htmlFor="name" error={touched.name ? fieldErrors['name'] : undefined}>

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, Lock, Sparkles } from 'lucide-react'
-import { canAccessResource, PLAN_RESOURCE_LABELS, planLabel } from '@/lib/catalog'
+import { canAccessResource, hasActivePlan, PLAN_RESOURCE_LABELS, planLabel } from '@/lib/catalog'
 import { usePlanAccess } from '@/hooks/usePlanAccess'
 import type { PlanAccess, PlanResource } from '@/types'
 import { Badge, Button, Card, LoadError } from '@/components/ui'
@@ -14,6 +14,38 @@ export function PlanUpgradeGate({
   access?: PlanAccess
 }) {
   const label = PLAN_RESOURCE_LABELS[resource]
+  const withoutPlan = Boolean(access && !hasActivePlan(access))
+
+  if (withoutPlan) {
+    return (
+      <div className="mx-auto max-w-xl py-6">
+        <Card className="p-8 text-center">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand-100 text-brand-700">
+            <Sparkles size={22} />
+          </span>
+          <Badge tone="warning" className="mt-4">
+            Sem plano ativo
+          </Badge>
+          <h1 className="mt-3 text-lg font-semibold">Escolha um plano para liberar o painel</h1>
+          <p className="mt-2 text-sm leading-relaxed text-ink-500">
+            {access?.expired
+              ? 'Sua assinatura anterior não está ativa. Regularize ou escolha um novo plano para voltar a usar automações, contas e links.'
+              : 'Você ainda não tem uma assinatura ativa. São 3 planos pagos, sem fidelidade: Criador, Pro e Agência.'}
+          </p>
+          <div className="mt-5 flex flex-col items-center justify-center gap-2 sm:flex-row">
+            <Link to="/planos">
+              <Button>
+                Ver planos e assinar <ArrowRight size={14} />
+              </Button>
+            </Link>
+            <Link to="/configuracoes">
+              <Button variant="secondary">Configurações da conta</Button>
+            </Link>
+          </div>
+        </Card>
+      </div>
+    )
+  }
 
   return (
     <div className="mx-auto max-w-xl py-6">
@@ -26,7 +58,7 @@ export function PlanUpgradeGate({
         </Badge>
         <h1 className="mt-3 text-lg font-semibold">{label} não está incluído no seu plano</h1>
         <p className="mt-2 text-sm text-ink-500">
-          Esse recurso faz parte de outro plano do Comentou. Faça upgrade para liberar {label.toLowerCase()} e
+          Esse recurso faz parte de um plano superior do Comentou. Faça upgrade para liberar {label.toLowerCase()} e
           continuar de onde parou.
         </p>
         <div className="mt-5 flex flex-col items-center justify-center gap-2 sm:flex-row">

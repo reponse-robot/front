@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity,
+  AlertTriangle,
   Bot,
   ChevronDown,
   CreditCard,
@@ -26,7 +27,7 @@ import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/stores/auth'
 import { useTheme } from '@/stores/theme'
-import { canAccessResource, formatQuota, planLabel } from '@/lib/catalog'
+import { canAccessResource, formatQuota, hasActivePlan, planLabel } from '@/lib/catalog'
 import { usePlanAccess } from '@/hooks/usePlanAccess'
 import type { PlanResource } from '@/types'
 import { Avatar, Badge, Button } from '@/components/ui'
@@ -117,10 +118,51 @@ export function AppShell() {
   }, [allGroups, location.pathname])
 
   const planCode = planAccess?.plan ?? user?.plan ?? 'free'
+  const activePlan = hasActivePlan(planAccess)
   const quotaPercent =
     planAccess && planAccess.monthlyQuota > 0
-      ? Math.min(100, Math.round((planAccess.monthlyActionsUsed / planAccess.monthlyQuota) * 100))
+      ? planAccess.monthlyUsagePercent ??
+        Math.min(100, Math.round((planAccess.monthlyActionsUsed / planAccess.monthlyQuota) * 100))
       : 0
+
+  const quotaBanner =
+    activePlan && planAccess && (planAccess.quotaState === 'warning' || planAccess.quotaState === 'critical' || planAccess.quotaState === 'exceeded') ? (
+      <div
+        role="status"
+        className={cn(
+          'mb-4 flex flex-col gap-2 rounded-xl border px-3.5 py-3 text-xs sm:flex-row sm:items-center sm:justify-between sm:text-sm',
+          planAccess.quotaState === 'warning'
+            ? 'border-amber-200 bg-amber-50 text-amber-800'
+            : 'border-red-200 bg-red-50 text-red-700',
+        )}
+      >
+        <p className="flex items-start gap-2 leading-relaxed">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+          {planAccess.quotaState === 'exceeded' ? (
+            <span>
+              <strong>Cota mensal atingida:</strong> novas respostas estão pausadas até o próximo ciclo. Faça upgrade
+              para continuar agora.
+            </span>
+          ) : planAccess.quotaState === 'critical' ? (
+            <span>
+              <strong>Você já usou {quotaPercent}% das execuções do mês.</strong> Restam{' '}
+              {formatQuota(planAccess.monthlyActionsRemaining)} — considere fazer upgrade para não perder comentários.
+            </span>
+          ) : (
+            <span>
+              <strong>Você já usou {quotaPercent}% das execuções do mês.</strong> Restam{' '}
+              {formatQuota(planAccess.monthlyActionsRemaining)} antes do limite do seu plano.
+            </span>
+          )}
+        </p>
+        <NavLink
+          to="/planos"
+          className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-lg bg-surface px-3 py-1.5 text-xs font-semibold text-ink-800 shadow-sm hover:bg-canvas"
+        >
+          Ver planos <ChevronDown size={13} className="-rotate-90" />
+        </NavLink>
+      </div>
+    ) : null
 
   const sidebar = (
     <div className="flex h-full flex-col">
@@ -181,25 +223,39 @@ export function AppShell() {
 
       <div className="border-t border-ink-300/70 p-3">
         {planAccess ? (
-          <div className="rounded-lg bg-brand-50 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-brand-800">
-                <Zap size={12} /> Plano {planLabel(planCode)}
+          activePlan ? (
+            <div className="rounded-lg bg-brand-50 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold text-brand-800">
+                  <Zap size={12} /> Plano {planLabel(planCode)}
+                </p>
+                <span className="text-[11px] font-medium tabular-nums text-brand-800">
+                  {quotaPercent}%
+                </span>
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-brand-200/60">
+                <div className="h-full rounded-full brand-gradient" style={{ width: `${Math.min(100, quotaPercent)}%` }} />
+              </div>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-brand-800/75">
+                {formatQuota(planAccess.monthlyActionsUsed)} de {formatQuota(planAccess.monthlyQuota)} execuções neste mês
               </p>
-              <span className="text-[11px] font-medium tabular-nums text-brand-800">
-                {quotaPercent}%
-              </span>
+              <NavLink to="/planos" className="mt-1 inline-block text-[11px] font-semibold text-brand-700">
+                Ver planos →
+              </NavLink>
             </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-brand-200/60">
-              <div className="h-full rounded-full brand-gradient" style={{ width: `${quotaPercent}%` }} />
+          ) : (
+            <div className="rounded-lg border border-brand-200 bg-brand-50 p-3">
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-brand-800">
+                <Zap size={12} /> Sem plano ativo
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-brand-800/80">
+                Assine para liberar automações, contas e links.
+              </p>
+              <NavLink to="/planos" className="mt-2 inline-block text-[11px] font-semibold text-brand-700">
+                Escolher plano →
+              </NavLink>
             </div>
-            <p className="mt-1.5 text-[11px] leading-relaxed text-brand-800/75">
-              {formatQuota(planAccess.monthlyActionsUsed)} de {formatQuota(planAccess.monthlyQuota)} DMs neste mês
-            </p>
-            <NavLink to="/planos" className="mt-1 inline-block text-[11px] font-semibold text-brand-700">
-              Ver planos →
-            </NavLink>
-          </div>
+          )
         ) : null}
         <NavLink
           to="/privacidade"
@@ -289,8 +345,20 @@ export function AppShell() {
               </span>
             </button>
 
-            <Button size="sm" className="hidden sm:inline-flex" onClick={() => navigate('/automacoes?nova=1')}>
-              <Bot size={15} /> Nova automação
+            <Button
+              size="sm"
+              className="hidden sm:inline-flex"
+              onClick={() => navigate(activePlan ? '/automacoes?nova=1' : '/planos')}
+            >
+              {activePlan ? (
+                <>
+                  <Bot size={15} /> Nova automação
+                </>
+              ) : (
+                <>
+                  <Zap size={15} /> Escolher plano
+                </>
+              )}
             </Button>
 
             <div className="relative">
@@ -357,6 +425,7 @@ export function AppShell() {
 
         <main className="flex-1">
           <div className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-8 lg:py-8">
+            {quotaBanner}
             <Outlet />
           </div>
         </main>

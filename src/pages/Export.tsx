@@ -131,12 +131,12 @@ export function Export() {
           <p className="text-sm font-semibold text-ink-900">
             {canExport
               ? 'Exportação liberada no seu plano'
-              : 'Exportação disponível nos planos Criador, Pro e Agência'}
+              : 'Exportação disponível nos planos Pro e Agência'}
           </p>
           <p className="mt-0.5 text-xs text-ink-600">
             {canExport
               ? 'Você pode baixar todos os seus dados em PDF, CSV ou Excel, quantas vezes quiser.'
-              : 'No Free você continua com automações, contas e links; para baixar seus dados, faça upgrade para o Criador.'}
+              : 'No plano Criador você já tem automações, contas e links; para baixar seus dados, faça upgrade para o Pro ou a Agência.'}
             {subscriptionEnd ? ` Assinatura válida até ${formatDate(subscriptionEnd)}.` : ''}
           </p>
         </div>
@@ -246,8 +246,9 @@ export function Export() {
         </ul>
         <p className="mt-4 text-[11px] leading-relaxed text-ink-500">
           A exportação é uma cópia dos dados que já estão na sua conta. O Comentou não envia esses arquivos por
-          e-mail nem compartilha com terceiros. Tokens de acesso das contas conectadas nunca são incluídos. No Free,
-          os botões ficam desabilitados e a API também recusa a geração.
+          e-mail nem compartilha com terceiros. Tokens de acesso das contas conectadas nunca são incluídos. Quando o
+          recurso não está no seu plano (disponível no Pro e na Agência), os botões ficam desabilitados e a API também
+          recusa a geração.
         </p>
       </Card>
     </div>

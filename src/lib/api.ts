@@ -295,6 +295,8 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify({ isActive }),
       }),
+    duplicate: (id: string) =>
+      request<AutomationRule>(`/automations/${id}/duplicate`, { method: 'POST' }),
     remove: (id: string) =>
       request<{ id: string; removed: boolean }>(`/automations/${id}`, { method: 'DELETE' }),
   },

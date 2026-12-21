@@ -11,20 +11,23 @@ banco, webhooks e fila) está em `API/docs/ADMINISTRACAO.md`.
 | `/login`, `/cadastro`, `/esqueci-senha`, `/redefinir-senha` | público | autenticação |
 | `/validate` | público | confirma o e-mail pelo token do link e já cria a sessão |
 | `/privacidade` | público (com resumo opcional logado) | política de privacidade em linguagem simples |
-| `/` | autenticado | Painel (resumo, cota, KPIs, onboarding, analytics e atividade recente) |
-| `/automacoes` | recurso `automations` | CRUD de automações (`?nova=1` abre o modal) |
+| `/assinar` | público | **página de vendas mobile-first** (planos dinâmicos, simulador, FAQ, ilustrações, CTA fixo no mobile) |
+| `/` | autenticado | Painel (resumo, cota, KPIs, onboarding, relatórios e atividade recente); sem visitante logado redireciona para `/assinar`; autenticado sem plano redireciona para `/planos` |
+| `/automacoes` | recurso `automations` | CRUD de automações (`?nova=1` abre o modal; modelos prontos, prévia e duplicar) |
 | `/contas` | recurso `socialAccounts` | OAuth oficial da Meta (botão principal + modal de seleção via `?oauth=`), conexão manual (avançado), health check, TikTok beta |
 | `/links` | recurso `shortLinks` | links curtos, estatísticas, cliques |
-| `/atividade` | autenticado | histórico de interações com filtros, paginação e exportação CSV da página |
+| `/atividade` | recurso `automations` | histórico de interações com filtros, paginação e exportação CSV da página (export exige `exportData`) |
 | `/loja` | recurso `store` | loja de serviços, produtos, pedidos e planos |
-| `/planos` | autenticado | plano atual, cota, comparação de recursos, histórico de compras |
-| `/exportar` | recurso `exportData` | exportação PDF/CSV/XLSX (gate de plano) |
+| `/planos` | autenticado | plano atual (ou paywall “Sem plano”), cota de execuções, comparação dos 3 planos e compras |
+| `/exportar` | recurso `exportData` | exportação PDF/CSV/XLSX (Pro/Agência) |
 | `/configuracoes` | autenticado | Perfil, Segurança, Notificações, Privacidade e Conta |
 | `/gestao` | `admin` | Administração com abas |
 | `*` | público | página 404 do Comentou |
 
-Rotas sem recurso (`/`, `/atividade`, `/planos`, `/configuracoes`) continuam sempre acessíveis.
-A API também valida os recursos; o front é a camada de experiência.
+Rotas com recurso são protegidas no front por `RequirePlanResource` e revalidadas pela API.
+`/planos` e `/configuracoes` continuam acessíveis para quem está sem plano (o usuário precisa
+ver planos, pagar e gerenciar a própria conta/LGPD). A API também valida os recursos; o front é a
+camada de experiência. `/` e `/atividade` não são mais acessíveis sem plano ativo.
 
 ## 2. Administração (`/gestao`)
 
@@ -47,27 +50,30 @@ Arquivo: `src/pages/Admin.tsx`.
 
 ### Planos
 
-Formulário: nome, código (travado ao editar), descrição, preço mensal, **cota mensal de DMs**,
-**máximo de contas sociais**, posição, benefícios e switches para cada recurso
-(`GET /plan/resources`). A linha mostra:
+Formulário: nome, código (travado ao editar), descrição, preço mensal (> 0), **cota mensal de
+execuções** (>= 1), **máximo de contas sociais**, posição, benefícios e switches para cada recurso
+(`GET /plan/resources`). A API/UI permitem **até 3 planos comerciais ativos**; “Novo plano” fica
+desabilitado no limite (`PLAN_LIMIT_REACHED`). A linha mostra:
 
 - `N/7 recursos`, selo “Exporta”/“Sem exportação”;
-- cota (`X DMs/mês`) e limite de contas (`N conta(s)`);
+- cota (`X execuções/mês`) e limite de contas (`N conta(s)`);
 - status ativo e botões de energia/excluir/editar.
 
 Regras de UI:
 
 - Excluir com usuários: a API arquiva (`active:false`) e o front avisa.
-- `free` não tem botão de excluir.
-- **Verificar assinaturas**: executa `POST /plan/expire` e mostra quantas contas voltaram ao Free;
-  admins e liberações manuais são preservados.
+- `free` não existe no catálogo comercial (é só o sentinela interno de “sem plano”).
+- **Verificar assinaturas**: executa `POST /plan/expire` e mostra quantas contas voltaram para
+  sem plano; admins e liberações manuais são preservados.
+- Trocar preço/cota/recursos de um plano vale imediatamente para os usuários daquele plano no
+  próximo consumo; `plan/access` expõe `monthlyUsagePercent` e `quotaState` (alertas 70/90/100).
 
 ### Usuários
 
 - “Novo usuário”: nome, e-mail, senha inicial (opcional; vazia = API gera senha forte),
   botão **Gerar senha forte** (Web Crypto), **tipo** (`Usuário comum`/`Administrador`), plano
-  (planos cadastrados, ou fallback Free/Criador/Pro/Agência), status e opção **Enviar
-  credenciais por e-mail** (marcada por padrão). Contas criadas pelo painel já nascem
+  (Criador/Pro/Agência cadastrados, inativos + opção **Sem plano (sem acesso)**), status e opção
+  **Enviar credenciais por e-mail** (marcada por padrão). Contas criadas pelo painel já nascem
   verificadas e ativas. Se o e-mail não for entregue, o painel mostra a senha gerada para o
   admin repassar por canal seguro.
 - Editar: nome, e-mail, senha opcional (vazia mantém a atual), tipo, plano, status e opção de
@@ -83,10 +89,11 @@ Regras de UI:
   exportação).
 - Conta bloqueada não loga e o token antigo recebe 403; o `SessionBootstrap` desloga ao receber
   401/403.
-- O cadastro público (`/cadastro`) cria sempre **usuário comum no Free**, com status `inactive`,
-  e só libera o acesso após a confirmação em `/validate`. A tela de cadastro mostra “Confirme seu
-  e-mail” com reenvio; a de login mostra o aviso e o botão de reenvio quando a API responde
-  `EMAIL_NOT_VERIFIED`. A aba **Gestão** só aparece quando o `type` retornado é `admin`; a
+- O cadastro público (`/cadastro`) cria sempre **usuário comum no sentinela `free` (sem plano /
+  sem acesso)**, com status `inactive`, e só libera o login após a confirmação em `/validate`. A
+  tela de cadastro avisa que existem 3 planos pagos e que o plano é escolhido depois; a de login
+  mostra o aviso e o botão de reenvio quando a API responde `EMAIL_NOT_VERIFIED`. A aba
+  **Gestão** só aparece quando o `type` retornado é `admin`; a
   promoção vem de `ADMIN_EMAILS` ou do painel de um admin.
 - Status no registro do usuário: `active`, `inactive` (aguardando confirmação) e `blocked`. A
   lista mostra o status e o selo “E-mail pendente”.
@@ -147,15 +154,21 @@ Arquivos:
 - `src/hooks/usePlanAccess.ts`: `GET /plan/access` com cache de 60s (`staleTime`).
 - `src/components/PlanGate.tsx`: `RequirePlanResource` e `PlanUpgradeGate`.
 - `src/components/AppShell.tsx`: cadeado (`Lock`) nos itens de menu bloqueados, card de cota
-  mensal (usado/total/restante) e selo de plano.
-- `src/App.tsx`: rotas envolvidas por `RequirePlanResource` (`automations`, `socialAccounts`,
-  `shortLinks`, `store`, `exportData`).
+  mensal (`monthlyActionsUsed / monthlyQuota`, em execuções), banner de alerta de cota
+  (`quotaState` warning/critical/exceeded) e selo de plano/“Sem plano”.
+- `src/App.tsx`: rotas envolvidas por `RequirePlanResource` (`automations` em `/automacoes` e
+  `/atividade`, `socialAccounts`, `shortLinks`, `store`, `exportData`); `/` usa `HomePage`, que
+  redireciona usuário autenticado sem plano ativo para `/planos`.
+- `POST /auth/register` não dá acesso: o usuário precisa assinar (ou receber liberação manual do
+  admin) para `hasActivePlan(access)` virar `true`.
 
 Enquanto o acesso carrega pela primeira vez, a rota não bloqueia (evita piscar). Se a consulta
 de `/plan/access` falhar, `RequirePlanResource` **não abre a página**: mostra `LoadError` com
-“Tentar novamente” (fail-closed). A API sempre revalida o recurso. O gate mostra o rótulo do
-recurso, o plano atual e CTA para `/planos`. Se a assinatura paga venceu, `access.plan` vira
-`free` e os extras ficam bloqueados; a plataforma continua acessível.
+“Tentar novamente” (fail-closed). A API sempre revalida o recurso. Sem plano ativo (novo usuário
+ou assinatura vencida/revogada), `access.plan` é `free`, `resources` são todos `false`, a cota é 0
+e as contas 0; o `PlanUpgradeGate` mostra “Escolha um plano para liberar o painel” com CTA para
+`/planos`. Para plano ativo sem um recurso específico (ex.: Criador em `exportData`/`analytics`),
+o gate mostra a tela de upgrade normal.
 
 `canAccessResource(access, resource)` em `src/lib/catalog.ts` é fail-closed:
 `access?.resources[resource] === true`. Sem acesso carregado ou sem o recurso, retorna `false`.
@@ -169,7 +182,8 @@ antes de decidir analytics/upsell.
 - `src/lib/exportBundle.ts`: `exportBundleToCsv`, `exportBundleToPdf` e `exportBundleToXlsx`
   chamam `assertCanExport(canExport)` dentro da geração. Arquivos:
   `comentou-export-<plan>-<yyyy-mm-dd>.(csv|pdf|xlsx)`.
-- Free e plano pago vencido: botões desabilitados; a API responde 403.
+- Sem plano, Criador e assinatura vencida: botões desabilitados; a API responde 403 (exportação
+  é recurso Pro/Agência).
 - Admin só exporta se o plano do admin tiver `exportData` (sem bypass).
 - O download JSON em Configurações/Privacidade (`GET /users/me/data`) é um direito LGPD e não
   depende do recurso de exportação.
@@ -210,24 +224,27 @@ antes de decidir analytics/upsell.
 
 ## 7. Verificação
 
-- Free: `/exportar` bloqueado ou com botões desabilitados, `/export/all` 403, recursos padrão
-  liberados; analytics bloqueado no painel.
+- Sem plano (`free`): `/` redireciona para `/planos`; `/exportar` bloqueado, `/export/all` 403;
+  qualquer rota com recurso mostra paywall/upgrade; a API responde 403.
+- Criador: opera automações/contas/links/loja/atividade; `/exportar`, `/dashboard/analytics` e
+  `tiktokBeta` bloqueados.
 - Admin desliga um recurso: menu com cadeado, rota com `PlanUpgradeGate`, API 403.
 - Admin sem `exportData` no plano não exporta; com `exportData`, exporta.
-- Admin cria/edita plano, altera cota, limite de contas e recursos, ativa/desativa e
-  exclui/arquiva.
+- Admin cria/edita plano (preço > 0, cota >= 1), altera limite de contas e recursos,
+  ativa/desativa e exclui/arquiva; 4º plano ativo é bloqueado pelo limite de 3.
 - Admin cria usuário (já confirmado e ativo), escolhe o tipo, edita, bloqueia (login e token
-  bloqueados), reativa e troca plano.
+  bloqueados), reativa e troca plano (inclusive para “Sem plano”).
 - Admin redefine a senha pela chave: senha antiga deixa de funcionar, a nova entra; o plano pode
   ser trocado no seletor da linha.
 - Usuário `type=admin` não paga e acessa todos os recursos, salvo exportação sem recurso.
-- Assinatura vencida: extras bloqueados, Free continua acessível.
+- Assinatura vencida: paywall total (cota 0, contas 0, recursos todos bloqueados); `/planos` e
+  `/configuracoes` seguem acessíveis para regularizar.
 - Aba **Fila e webhooks** exibe contadores coerentes com `GET /queue/stats` e processa lote.
 - Cakto: status mostra URL pública e aviso quando `CAKTO_WEBHOOK_SECRET` não está configurado
   (sem expor segredos); mapeamento permite criar/editar/ativar/desativar/excluir com select apenas
   de planos pagos ativos (Criador/Pro/Agência, nunca Free); eventos filtram por status/busca,
   paginam, mostram motivo de falha, abrem payload sanitizado, reprocessam `FAILED`/`RECEIVED` sem
-  duplicar concessão e excluem.
+  duplicar concessão e excluem (select de planos pagos nunca inclui `free`).
 - OAuth da Meta: com `enabled: false` em `GET /oauth/status` o botão principal fica desabilitado
   e o aviso indica a conexão manual; com a API configurada, o fluxo `/contas?oauth=<id>`
   seleciona contas até o limite, mostra badges “Já conectada”/“Indisponível”, trata
