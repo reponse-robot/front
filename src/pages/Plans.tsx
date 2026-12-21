@@ -265,7 +265,8 @@ export function Plans() {
           <h2 className="text-sm font-semibold">Comparativo de recursos</h2>
           <p className="mt-0.5 text-xs text-ink-500">
             Todos os planos incluem automações ilimitadas, contas conectadas, links curtos e loja. Pro e Agência
-            liberam relatórios avançados, exportação completa e disparos em lote (100 contatos a cada 15 min).
+            liberam relatórios avançados, exportação completa e disparos em lote em ritmo seguro (lotes de até 100
+            contatos, com intervalo estimado de 15 a 30 min conforme o fluxo da conta).
           </p>
         </div>
         <div className="overflow-x-auto">

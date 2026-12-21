@@ -79,7 +79,7 @@ const FALLBACK_PLANS: Plan[] = [
       '15.000 execuções por mês',
       'Até 3 contas sociais conectadas',
       'Relatórios avançados e exportação completa',
-      'Disparos em lote em ritmo seguro (100 contatos a cada 15 min)',
+      'Disparos em lote em ritmo seguro (lotes de até 100, intervalo estimado de 15 a 30 min)',
       'Ideal para criadores em crescimento',
     ],
     resources: {
@@ -109,7 +109,7 @@ const FALLBACK_PLANS: Plan[] = [
       '100.000 execuções por mês',
       'Até 5 contas de clientes em um só painel',
       'Relatórios avançados e exportação completa',
-      'Disparos em lote em ritmo seguro (100 contatos a cada 15 min)',
+      'Disparos em lote em ritmo seguro (lotes de até 100, intervalo estimado de 15 a 30 min)',
       'Ideal para agências e gestão de múltiplas contas',
     ],
     resources: {
@@ -191,7 +191,7 @@ const FEATURES = [
   {
     icon: Send,
     title: 'Disparos em lote com ritmo seguro',
-    text: 'Pro e Agência: envie uma mensagem para os contatos que já interagiram com sua conta em lotes de 100 a cada 15 minutos, com fila FIFO e pausa automática se a cota acabar.',
+    text: 'Pro e Agência: envie uma mensagem para os contatos que já interagiram com sua conta em lotes de até 100, com intervalo estimado de 15 a 30 minutos conforme o fluxo da sua conta, fila FIFO e pausa automática se a cota acabar.',
   },
   {
     icon: Clock,
@@ -256,7 +256,7 @@ const FAQ = [
   },
   {
     q: 'Dá para disparar uma mensagem para todos os seguidores?',
-    a: 'A API oficial da Meta não entrega a lista completa de seguidores nem permite enviar DM para quem nunca interagiu. O disparo em lote (planos Pro e Agência) envia para os contatos elegíveis que já interagiram com a sua conta — comentaram e receberam resposta/DM. Os envios saem em lotes de até 100 contatos a cada 15 minutos, cada DM consome 1 execução da cota e você pode pausar ou cancelar. Use apenas para quem espera receber.',
+    a: 'A API oficial da Meta não entrega a lista completa de seguidores nem permite enviar DM para quem nunca interagiu. O disparo em lote (planos Pro e Agência) envia para os contatos elegíveis que já interagiram com a sua conta — comentaram e receberam resposta/DM. Os envios saem em lotes de até 100 contatos, com intervalo estimado de 15 a 30 minutos conforme o fluxo da sua conta (não tudo de uma vez). Cada DM consome 1 execução da cota e você pode pausar ou cancelar. Use apenas para quem espera receber.',
   },
   {
     q: 'Como funcionam meus dados e a privacidade?',

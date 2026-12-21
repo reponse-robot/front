@@ -90,6 +90,13 @@ function friendlyError(code: string | null): string {
   return map[code] ?? code
 }
 
+/** Estimativa exibida na UI: o intervalo real varia conforme o fluxo da conta. */
+function estimatedIntervalRange(minMinutes: number): string {
+  const safeMin = Math.max(1, minMinutes || DEFAULT_INTERVAL_MINUTES)
+  const max = Math.max(30, safeMin * 2)
+  return `${safeMin} a ${max} min`
+}
+
 export function Broadcasts() {
   const queryClient = useQueryClient()
   const { data: access } = usePlanAccess()
@@ -161,7 +168,7 @@ export function Broadcasts() {
     mutationFn: (id: string) => api.broadcasts.start(id),
     onSuccess: (updated) => {
       toast.success(
-        `Disparo iniciado: primeiro lote de até ${updated.batchSize} contatos começa agora; os próximos a cada ${updated.intervalMinutes} min.`,
+        `Disparo iniciado: o primeiro lote de até ${updated.batchSize} contatos começa agora; os próximos seguem em intervalos estimados de ${estimatedIntervalRange(updated.intervalMinutes)} conforme o fluxo da conta.`,
       )
       setStarting(null)
       setStartConfirmed(false)
@@ -267,7 +274,7 @@ export function Broadcasts() {
     <div className="space-y-5">
       <PageHeader
         title="Disparos em lote"
-        description="Envie uma mensagem na DM para os contatos que já interagiram com sua conta, em lotes controlados de 100 a cada 15 minutos."
+        description={`Envie uma mensagem na DM para os contatos que já interagiram com sua conta, em lotes controlados de até ${batchSize} contatos com intervalo estimado de ${estimatedIntervalRange(intervalMinutes)} conforme o fluxo da conta.`}
         actions={
           <Button onClick={openNew} disabled={accounts.length === 0}>
             <Plus size={15} /> Nova campanha
@@ -300,8 +307,9 @@ export function Broadcasts() {
               </li>
               <li>
                 • <strong>Não sai tudo de uma vez:</strong> os envios são feitos em lotes de até{' '}
-                <strong>{batchSize} contatos a cada {intervalMinutes} minutos</strong>. O primeiro lote começa ao
-                iniciar; os próximos são agendados automaticamente.
+                <strong>{batchSize} contatos</strong>, com intervalo estimado de{' '}
+                <strong>{estimatedIntervalRange(intervalMinutes)}</strong> conforme o fluxo da sua conta. O primeiro
+                lote começa ao iniciar; os próximos entram na fila automaticamente, sem disparar tudo de uma vez.
               </li>
               <li>
                 • <strong>Fila FIFO em MongoDB:</strong> cada lote é um job processado pelo worker na ordem da fila,
@@ -337,7 +345,7 @@ export function Broadcasts() {
           <EmptyState
             icon={<Send size={22} />}
             title="Nenhuma campanha de disparo ainda"
-            description="Crie uma campanha para enviar uma mensagem aos contatos que já interagiram com a sua conta. Os envios saem em lotes de 100 a cada 15 minutos."
+            description="Crie uma campanha para enviar uma mensagem aos contatos que já interagiram com a sua conta. Os envios saem em lotes de até 100 contatos, com intervalo estimado de 15 a 30 minutos conforme o fluxo da conta."
             action={
               <Button onClick={openNew} disabled={accounts.length === 0}>
                 <Plus size={15} /> Criar primeira campanha
@@ -366,7 +374,8 @@ export function Broadcasts() {
                         ? `${PLATFORM_LABELS[account.platform]} @${account.username}`
                         : 'Conta removida'}
                       {' · '}
-                      {campaign.batchSize} por lote · a cada {campaign.intervalMinutes} min
+                      {campaign.batchSize} por lote · intervalo estimado de{' '}
+                      {estimatedIntervalRange(campaign.intervalMinutes)}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -498,7 +507,7 @@ export function Broadcasts() {
           setFormError('')
         }}
         title={form?.id ? 'Editar rascunho' : 'Nova campanha de disparo'}
-        description="A mensagem será enviada na DM dos contatos elegíveis em lotes de 100 a cada 15 minutos."
+        description="A mensagem será enviada na DM dos contatos elegíveis em lotes de até 100 contatos, com intervalo estimado de 15 a 30 minutos conforme o fluxo da conta."
         width="max-w-2xl"
         footer={
           <>
@@ -662,9 +671,11 @@ export function Broadcasts() {
               <p className="flex items-start gap-2">
                 <AlertTriangle size={15} className="mt-0.5 shrink-0" />
                 <span>
-                  Este disparo será enviado em <strong>lotes de até {starting.batchSize || batchSize} contatos a cada{' '}
-                  {starting.intervalMinutes || intervalMinutes} minutos</strong>. O primeiro lote começa logo após
-                  iniciar; os próximos entram na fila automaticamente. Não é possível enviar para todos imediatamente.
+                  Este disparo será enviado em <strong>lotes de até {starting.batchSize || batchSize} contatos</strong>,
+                  com intervalo estimado de{' '}
+                  <strong>{estimatedIntervalRange(starting.intervalMinutes || intervalMinutes)}</strong> conforme o fluxo
+                  da conta. O primeiro lote começa logo após iniciar; os próximos entram na fila automaticamente. Não é
+                  possível enviar para todos imediatamente.
                 </span>
               </p>
             </div>
@@ -694,9 +705,10 @@ export function Broadcasts() {
                 className="mt-0.5 h-4 w-4 shrink-0 accent-brand-600"
               />
               <span>
-                Entendi que o envio é <strong>faseado</strong> (lotes de {starting.batchSize || batchSize} a cada{' '}
-                {starting.intervalMinutes || intervalMinutes} minutos), que cada DM consome <strong>1 execução</strong>{' '}
-                da cota e que devo enviar apenas conteúdo relevante para quem espera receber.
+                Entendi que o envio é <strong>faseado</strong> (lotes de até {starting.batchSize || batchSize} contatos,
+                com intervalo estimado de {estimatedIntervalRange(starting.intervalMinutes || intervalMinutes)} conforme
+                o fluxo da conta), que cada DM consome <strong>1 execução</strong> da cota e que devo enviar apenas
+                conteúdo relevante para quem espera receber.
               </span>
             </label>
           </div>

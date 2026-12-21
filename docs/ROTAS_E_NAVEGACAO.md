@@ -19,7 +19,7 @@ diretamente.
 | `/automacoes` | `Automations` | `RequirePlanResource('automations')` | CRUD de automações; `?nova=1` abre o modal; modelos prontos, prévia da conversa e duplicar |
 | `/contas` | `Accounts` | `RequirePlanResource('socialAccounts')` | contas conectadas, OAuth oficial da Meta (`?oauth=<sessionId>`, `?oauth=error`, `?oauth=empty`), health check, TikTok beta (Pro/Agência) |
 | `/links` | `Links` | `RequirePlanResource('shortLinks')` | links curtos, estatísticas e cliques |
-| `/disparos` | `Broadcasts` | `RequirePlanResource('broadcasts')` | disparos em lote (Pro/Agência): audiência elegível, campanhas em lotes de 100 a cada 15 min, pausa/retomada/cancelamento |
+| `/disparos` | `Broadcasts` | `RequirePlanResource('broadcasts')` | disparos em lote (Pro/Agência): audiência elegível, campanhas em lotes de até 100 com intervalo estimado de 15 a 30 min conforme o fluxo da conta, pausa/retomada/cancelamento |
 | `/atividade` | `Activity` | `RequirePlanResource('automations')` | histórico com filtros/paginação; exportação CSV da página exige `exportData` (Pro/Agência) |
 | `/loja` | `Store` | `RequirePlanResource('store')` | serviços da loja, pedidos e cards dos 3 planos (CTA checkout/suporte) |
 | `/planos` | `Plans` | `RequireAuth` | paywall/plano atual, cota de execuções, comparação de recursos, cards dos 3 planos com CTA de checkout (`VITE_CHECKOUT_*`; fallback e-mail), compras |
@@ -146,13 +146,15 @@ Outros elementos do shell:
 - Recurso `broadcasts` (Pro/Agência; Criador vê `PlanUpgradeGate`). Página lista campanhas do
   usuário (`GET /broadcasts`, polling de 15s enquanto houver campanha `SENDING`).
 - Aviso fixo no topo: público elegível são contatos que já interagiram com a conta (a Meta não
-  lista todos os seguidores), envio em **lotes de 100 a cada 15 minutos**, fila FIFO em MongoDB,
-  cada DM consome 1 execução da cota e uso responsável.
+  lista todos os seguidores), envio em **lotes de até 100 contatos com intervalo estimado de
+  15 a 30 minutos conforme o fluxo da conta** (copy de estimativa, não regra fixa), fila FIFO em
+  MongoDB, cada DM consome 1 execução da cota e uso responsável.
 - Modal **Nova campanha/Editar rascunho**: conta conectada, nome, mensagem (spintax, até 1000
   caracteres, prévia em balão de DM) e contagem de audiência (`GET /broadcasts/audience`).
   Rascunho pode ser iniciado, editado, cancelado ou excluído.
-- **Iniciar/Retomar** abre confirmação com checkbox obrigatório: explica lotes de 100/15 min,
-  primeira leva imediata, consumo de cota e boas práticas da Meta. `POST /broadcasts/:id/start`.
+- **Iniciar/Retomar** abre confirmação com checkbox obrigatório: explica lotes de até 100
+  contatos com intervalo estimado de 15 a 30 min conforme o fluxo da conta, primeira leva
+  imediata, consumo de cota e boas práticas da Meta. `POST /broadcasts/:id/start`.
 - Cards mostram status (Rascunho/Em andamento/Pausada/Concluída/Cancelada), progresso
   (enviados/pendentes/falhas/ignorados), próximo lote e erro amigável (`quota-exhausted`,
   `token-error`, `too-many-failures`, `plan-required`, etc.). Ações: Pausar (`POST .../pause`),
