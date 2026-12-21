@@ -27,10 +27,12 @@ import {
 import { api } from '@/lib/api'
 import { planCtaHref } from '@/lib/checkout'
 import { formatCurrency } from '@/lib/format'
-import { formatQuota, SUPPORT_EMAIL } from '@/lib/catalog'
+import { formatQuota } from '@/lib/catalog'
+import { SUPPORT_WHATSAPP_DISPLAY, supportWhatsAppUrl } from '@/lib/support'
 import { useAuth } from '@/stores/auth'
 import type { Plan } from '@/types'
 import { Logo } from '@/components/Logo'
+import { WhatsAppFloatingButton, WhatsAppIcon } from '@/components/SupportWhatsApp'
 
 const FALLBACK_PLANS: Plan[] = [
   {
@@ -717,9 +719,14 @@ export function Landing() {
                   <>
                     <p className="mt-2 font-display text-2xl font-semibold">Volume acima de {formatQuota(maxQuota)}</p>
                     <p className="mt-2 text-sm leading-relaxed text-brand-100/85">
-                      Para volumes acima do plano Agência, fale com a gente pelo e-mail{' '}
-                      <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-white underline">
-                        {SUPPORT_EMAIL}
+                      Para volumes acima do plano Agência, fale com a gente no WhatsApp{' '}
+                      <a
+                        href={supportWhatsAppUrl('Olá! Quero automatizar mais de 100.000 comentários por mês no DMGo.')}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-white underline"
+                      >
+                        <WhatsAppIcon className="h-3.5 w-3.5" /> {SUPPORT_WHATSAPP_DISPLAY}
                       </a>{' '}
                       e montamos uma condição sob medida.
                     </p>
@@ -737,10 +744,12 @@ export function Landing() {
                   </a>
                 ) : (
                   <a
-                    href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Quero automatizar mais de 100.000 comentários por mês')}`}
+                    href={supportWhatsAppUrl('Quero automatizar mais de 100.000 comentários por mês no DMGo.')}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#071a2b] transition-colors hover:bg-brand-50"
                   >
-                    Falar com o suporte <ArrowRight size={16} />
+                    <WhatsAppIcon className="h-4 w-4 text-[#128C7E]" /> Falar com o suporte <ArrowRight size={16} />
                   </a>
                 )}
                 <p className="mt-3 text-[11px] leading-relaxed text-brand-100/60">
@@ -875,8 +884,13 @@ export function Landing() {
               {token ? 'Acesse “Meu plano”' : 'Entre para assinar'}
             </Link>
             . Dúvidas antes de assinar? Fale com{' '}
-            <a className="font-semibold text-brand-700 underline-offset-2 hover:underline" href={`mailto:${SUPPORT_EMAIL}`}>
-              {SUPPORT_EMAIL}
+            <a
+              className="inline-flex items-center gap-1 font-semibold text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-300"
+              href={supportWhatsAppUrl('Olá! Tenho uma dúvida antes de assinar o DMGo.')}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <WhatsAppIcon className="h-3.5 w-3.5" /> {SUPPORT_WHATSAPP_DISPLAY}
             </a>
             .
           </p>
@@ -892,12 +906,14 @@ export function Landing() {
               O que costumam perguntar antes de assinar.
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-ink-600">
-              Ficou algo de fora? Escreva para{' '}
+              Ficou algo de fora? Chame a gente no{' '}
               <a
-                className="font-semibold text-brand-700 underline-offset-2 hover:underline"
-                href={`mailto:${SUPPORT_EMAIL}`}
+                className="inline-flex items-center gap-1 font-semibold text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-300"
+                href={supportWhatsAppUrl('Olá! Fiquei com uma dúvida sobre o DMGo.')}
+                target="_blank"
+                rel="noopener noreferrer"
               >
-                {SUPPORT_EMAIL}
+                <WhatsAppIcon className="h-3.5 w-3.5" /> WhatsApp {SUPPORT_WHATSAPP_DISPLAY}
               </a>{' '}
               — respondemos em português.
             </p>
@@ -972,8 +988,13 @@ export function Landing() {
             <Link className="min-h-10 inline-flex items-center hover:text-ink-900" to="/privacidade">
               Privacidade
             </Link>
-            <a className="min-h-10 inline-flex items-center hover:text-ink-900" href={`mailto:${SUPPORT_EMAIL}`}>
-              Suporte
+            <a
+              className="min-h-10 inline-flex items-center gap-1.5 hover:text-emerald-700 dark:hover:text-emerald-300"
+              href={supportWhatsAppUrl('Olá! Preciso de ajuda com o DMGo.')}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <WhatsAppIcon className="h-3.5 w-3.5 text-emerald-600" /> Suporte no WhatsApp
             </a>
           </nav>
           <div className="flex items-center gap-2 text-[11px] text-ink-400">
@@ -981,6 +1002,9 @@ export function Landing() {
           </div>
         </div>
       </footer>
+
+      {/* Suporte flutuante pelo WhatsApp */}
+      <WhatsAppFloatingButton />
 
       {/* CTA fixo no mobile (as vendas saem daqui) */}
       <div

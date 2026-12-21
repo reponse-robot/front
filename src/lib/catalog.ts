@@ -8,7 +8,6 @@ import type {
   SocialPlatform,
 } from '@/types'
 
-export const SUPPORT_EMAIL = 'contato@dmgo.com.br'
 export const SLOGAN = 'Comentou, chegou na DM.'
 
 export const PLAN_RESOURCE_LABELS: PlanResourceLabels = {

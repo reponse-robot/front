@@ -5,7 +5,6 @@ import {
   ArrowRight,
   Check,
   Clock,
-  Mail,
   Package,
   ShieldCheck,
   ShoppingBag,
@@ -19,13 +18,14 @@ import {
   ORDER_STATUS_LABELS,
   ORDER_STATUS_TONES,
   PRODUCT_TYPE_PLURALS,
-  SUPPORT_EMAIL,
   formatQuota,
   productTypeLabel,
 } from '@/lib/catalog'
 import { formatCurrency, formatDate } from '@/lib/format'
+import { SUPPORT_WHATSAPP_DISPLAY, supportWhatsAppUrl } from '@/lib/support'
 import type { Product, ProductType } from '@/types'
 import { Badge, Button, Card, EmptyState, LoadError, Modal, PageHeader, Skeleton } from '@/components/ui'
+import { WhatsAppIcon } from '@/components/SupportWhatsApp'
 
 const TYPE_ORDER: ProductType[] = ['course', 'orientation', 'mentorship', 'consulting']
 
@@ -65,7 +65,9 @@ export function Store() {
   const createOrder = useMutation({
     mutationFn: (productId: string) => api.orders.create(productId),
     onSuccess: (order) => {
-      toast.success(`Pedido de "${order.productTitle}" registrado. Envie o comprovante para ${SUPPORT_EMAIL} para liberar.`)
+      toast.success(
+        `Pedido de "${order.productTitle}" registrado. Envie o comprovante pelo WhatsApp (${SUPPORT_WHATSAPP_DISPLAY}) para liberar.`,
+      )
       setSelected(null)
       void queryClient.invalidateQueries({ queryKey: ['orders'] })
     },
@@ -81,10 +83,9 @@ export function Store() {
     onError: (error: Error) => toast.error(error.message),
   })
 
-  function orderMailto(product: Product): string {
-    const subject = `Pedido: ${product.title}`
+  function orderWhatsApp(product: Product): string {
     const body = `Olá! Acabei de pedir "${product.title}" (${formatCurrency(product.price)}) na loja do DMGo. Vou enviar o comprovante de pagamento.`
-    return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+    return supportWhatsAppUrl(body)
   }
 
   return (
@@ -137,9 +138,13 @@ export function Store() {
               </Link>
             }
             secondaryAction={
-              <a href={`mailto:${SUPPORT_EMAIL}`}>
+              <a
+                href={supportWhatsAppUrl('Olá! Preciso de ajuda com os serviços da loja do DMGo.')}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 <Button variant="secondary" size="sm">
-                  <Mail size={14} /> Falar com o suporte
+                  <WhatsAppIcon className="h-4 w-4 text-emerald-600" /> Falar com o suporte
                 </Button>
               </a>
             }
@@ -254,7 +259,7 @@ export function Store() {
                       size="sm"
                       className="w-full justify-center"
                     >
-                      <Mail size={13} /> Quero este plano
+                      <ArrowRight size={13} /> Quero este plano
                     </Button>
                   </a>
                 </Card>
@@ -304,10 +309,14 @@ export function Store() {
                     {order.status === 'pending' ? (
                       <>
                         <a
-                          href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Comprovante do pedido ${order.id}`)}`}
+                          href={supportWhatsAppUrl(
+                            `Olá! Vou enviar o comprovante do pedido ${order.id} (${order.productTitle}) do DMGo.`,
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
                         >
                           <Button variant="secondary" size="sm">
-                            <Mail size={13} /> Enviar comprovante
+                            <WhatsAppIcon className="h-4 w-4 text-emerald-600" /> Enviar comprovante
                           </Button>
                         </a>
                         <Button
@@ -336,7 +345,16 @@ export function Store() {
         <ShieldCheck size={18} className="mt-0.5 shrink-0 text-brand-700" />
         <p className="text-xs leading-relaxed text-ink-600">
           A compra é registrada como pedido pendente e confirmada pelo suporte após o pagamento. Serviços liberados
-          ficam disponíveis na sua conta e o suporte envia os próximos passos por e-mail ({SUPPORT_EMAIL}).
+          ficam disponíveis na sua conta e o suporte envia os próximos passos pelo{' '}
+          <a
+            href={supportWhatsAppUrl('Olá! Quero acompanhar meu pedido na loja do DMGo.')}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-300"
+          >
+            WhatsApp {SUPPORT_WHATSAPP_DISPLAY}
+          </a>
+          .
         </p>
       </Card>
 
@@ -380,9 +398,14 @@ export function Store() {
             <div className="rounded-lg bg-canvas p-3 text-xs">
               <p className="font-semibold text-ink-800">Como funciona</p>
               <p className="mt-1">
-                Ao confirmar, o pedido fica como <strong>Aguardando confirmação</strong>. Envie o comprovante para{' '}
-                <a href={orderMailto(selected)} className="font-medium text-brand-700 underline">
-                  {SUPPORT_EMAIL}
+                Ao confirmar, o pedido fica como <strong>Aguardando confirmação</strong>. Envie o comprovante pelo{' '}
+                <a
+                  href={orderWhatsApp(selected)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-emerald-700 underline underline-offset-2 dark:text-emerald-300"
+                >
+                  WhatsApp {SUPPORT_WHATSAPP_DISPLAY}
                 </a>{' '}
                 e o acesso será liberado após a confirmação do pagamento.
               </p>

@@ -31,6 +31,8 @@ import {
   Switch,
 } from '@/components/ui'
 import { PrivacySeal } from '@/components/PrivacySeal'
+import { SupportWhatsAppCard } from '@/components/SupportWhatsApp'
+import { SUPPORT_WHATSAPP_DISPLAY, supportWhatsAppUrl } from '@/lib/support'
 
 type Tab = 'profile' | 'security' | 'notifications' | 'privacy' | 'account'
 const TABS: Tab[] = ['profile', 'security', 'notifications', 'privacy', 'account']
@@ -223,35 +225,41 @@ export function Settings() {
             </form>
           </Card>
 
-          <Card className="h-fit p-5">
-            <h2 className="text-base font-semibold">Sua conta</h2>
-            <dl className="mt-3 space-y-2 text-sm">
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-ink-500">Plano</dt>
-                <dd className="font-medium">{planLabel(user?.plan)}</dd>
+          <div className="space-y-4">
+            <Card className="h-fit p-5">
+              <h2 className="text-base font-semibold">Sua conta</h2>
+              <dl className="mt-3 space-y-2 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-ink-500">Plano</dt>
+                  <dd className="font-medium">{planLabel(user?.plan)}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-ink-500">E-mail verificado</dt>
+                  <dd className="font-medium">{user?.emailVerified ? 'Sim' : 'Pendente'}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-ink-500">Tipo</dt>
+                  <dd className="font-medium">{user?.type === 'admin' ? 'Administrador' : 'Usuário'}</dd>
+                </div>
+              </dl>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link to="/planos">
+                  <Button variant="secondary" size="sm">
+                    Ver meu plano
+                  </Button>
+                </Link>
+                <Link to="/privacidade">
+                  <Button variant="ghost" size="sm">
+                    <ShieldCheck size={14} /> Privacidade
+                  </Button>
+                </Link>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-ink-500">E-mail verificado</dt>
-                <dd className="font-medium">{user?.emailVerified ? 'Sim' : 'Pendente'}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-ink-500">Tipo</dt>
-                <dd className="font-medium">{user?.type === 'admin' ? 'Administrador' : 'Usuário'}</dd>
-              </div>
-            </dl>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Link to="/planos">
-                <Button variant="secondary" size="sm">
-                  Ver meu plano
-                </Button>
-              </Link>
-              <Link to="/privacidade">
-                <Button variant="ghost" size="sm">
-                  <ShieldCheck size={14} /> Privacidade
-                </Button>
-              </Link>
-            </div>
-          </Card>
+            </Card>
+
+            <SupportWhatsAppCard
+              message={`Olá! Sou ${user?.name ?? 'cliente'} e preciso de ajuda com minha conta no DMGo.`}
+            />
+          </div>
         </div>
       ) : null}
 
@@ -397,7 +405,16 @@ export function Settings() {
               </li>
             </ul>
             <p className="mt-4 text-[11px] leading-relaxed text-ink-500">
-              Enviamos sempre de no-reply@dmgo.com.br. Para suporte, fale com contato@dmgo.com.br.
+              Enviamos sempre de no-reply@dmgo.com.br. Para suporte, fale com o nosso{' '}
+              <a
+                href={supportWhatsAppUrl('Olá! Preciso de ajuda com o DMGo.')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-300"
+              >
+                WhatsApp {SUPPORT_WHATSAPP_DISPLAY}
+              </a>
+              .
             </p>
           </Card>
         </div>
