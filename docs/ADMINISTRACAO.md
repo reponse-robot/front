@@ -73,22 +73,30 @@ Regras de UI:
 
 - “Novo usuário”: nome, e-mail, senha inicial (opcional; vazia = API gera senha forte),
   botão **Gerar senha forte** (Web Crypto), **tipo** (`Usuário comum`/`Administrador`), plano
-  (Criador/Pro/Agência cadastrados, inativos + opção **Sem plano (sem acesso)**), switch
-  **Plano Gift (cortesia)** (marcado por padrão ao criar usuário com plano pago; concessão via
-  `manualAccess`), status e opção **Enviar credenciais por e-mail** (marcada por padrão). Contas
-  criadas pelo painel já nascem verificadas e ativas. Se o e-mail não for entregue, o painel
-  mostra a senha gerada para o admin repassar por canal seguro.
-- Editar: nome, e-mail, senha opcional (vazia mantém a atual), tipo, plano, **Gift (cortesia)**,
-  status e opção de enviar credenciais por e-mail (com senha vazia + envio marcado, a API gera
-  uma nova senha forte e envia). A lista mostra selo **Gift** para `manualAccess=true`
-  (não-admin); o seletor rápido de plano preserva o Gift atual e converte em Gift ao atribuir
-  plano pago a quem estava sem plano; `gift: false` no formulário volta a exigir assinatura.
+  (Criador/Pro/Agência cadastrados, inativos + **Sem plano (sem acesso)** + **Gift (Pro)**,
+  marcado por padrão), status e opção **Enviar credenciais por e-mail** (marcada por padrão).
+  Contas criadas pelo painel já nascem verificadas e ativas. Se o e-mail não for entregue, o
+  painel mostra a senha gerada para o admin repassar por canal seguro.
+- **Gift (Pro)** é um pseudo-plano exclusivo do admin (`plan: 'pro'` + `gift: true` →
+  `manualAccess=true`, `type='user'`): equivale ao Pro (15.000 execuções, 3 contas, analytics,
+  exportação e broadcasts), sem acesso administrativo, não expira e não aparece na vitrine nem em
+  `GET /catalog/plans`. Só pode ser concedido/removido por um administrador.
+- Editar: nome, e-mail, senha opcional (vazia mantém a atual), tipo, plano (incluindo **Gift
+  (Pro)**), status e opção de enviar credenciais por e-mail (com senha vazia + envio marcado, a
+  API gera uma nova senha forte e envia). A lista mostra selo **Gift** para `manualAccess=true`
+  (não-admin).
 - Admin não precisa de Gift: já tem acesso total, inclusive exportação, e não consome cota.
 - Ícone de chave: abre **“Alterar senha do usuário”** com botão **Gerar senha forte**, senha
   manual ou envio por e-mail; com o campo vazio e o envio marcado, a API gera a senha forte
   automaticamente. Toda troca de senha apaga o token de recuperação pendente.
-- Botão ativar/desativar/bloquear; o próprio admin não pode se bloquear nem remover o próprio
-  tipo admin.
+- Botão **Ativar/Desativar** na linha alterna status **A (Ativo)** ↔ **D (Desativado)** via `PATCH
+  /users/:id/status` (`active`/`inactive`); o status aparece como selo `A · Ativo` / `D ·
+  Desativado` / `D · Bloqueado`. O admin não pode desativar a própria conta (botão desabilitado e
+  API retorna 400). Também é possível alterar o status no modal de edição.
+- Seletor de **Tipo** (`Usuário`/`Admin`) na linha via `PATCH /users/:id/type`; o admin não pode
+  se rebaixar, mas pode promover/rebaixar qualquer outro usuário. O seletor de **Plano** inclui
+  **Gift (Pro)** (padrão ao criar novo usuário), que envia `plan: 'pro' + gift: true` e mantém
+  `type='user'` (Gift nunca tem acesso administrativo).
 - Admin não paga plano e tem todos os recursos liberados (incluindo exportação; backend faz o
   bypass e o worker não consome cota para admin).
 - Conta bloqueada não loga e o token antigo recebe 403; o `SessionBootstrap` desloga ao receber

@@ -255,9 +255,8 @@ interface UserForm {
   email: string
   password: string
   type: 'user' | 'admin'
+  /** Valores reais do catálogo + o pseudo-plano `gift` (Gift Pro, só no admin). */
   plan: string
-  /** Plano Gift (cortesia): liberado manualmente pelo admin, não expira. */
-  gift: boolean
   status: 'active' | 'inactive' | 'blocked'
   /** Envia as credenciais (senha informada ou gerada pela API) por e-mail. */
   sendCredentials: boolean
@@ -269,8 +268,7 @@ const EMPTY_USER_FORM: UserForm = {
   email: '',
   password: '',
   type: 'user',
-  plan: 'criador',
-  gift: true,
+  plan: 'gift',
   status: 'active',
   sendCredentials: true,
 }
@@ -285,17 +283,24 @@ function toUserForm(user: {
   manualAccess?: boolean
   status: 'active' | 'inactive' | 'blocked'
 }): UserForm {
+  const type = (user.type ?? user.role) === 'admin' ? 'admin' : 'user'
+  const normalizedPlan = normalizePlan(user.plan)
   return {
     id: user.id,
     name: user.name,
     email: user.email,
     password: '',
-    type: (user.type ?? user.role) === 'admin' ? 'admin' : 'user',
-    plan: normalizePlan(user.plan),
-    gift: user.manualAccess === true,
+    type,
+    plan: type !== 'admin' && user.manualAccess === true ? 'gift' : normalizedPlan,
     status: user.status === 'blocked' ? 'blocked' : user.status === 'inactive' ? 'inactive' : 'active',
     sendCredentials: false,
   }
+}
+
+function userPlanSelectValue(user: AdminUser): string {
+  const isAdmin = (user.type ?? user.role) === 'admin'
+  if (!isAdmin && user.manualAccess === true) return 'gift'
+  return normalizePlan(user.plan)
 }
 
 export function Admin() {
@@ -444,6 +449,8 @@ export function Admin() {
             { code: 'pro', name: 'Pro' },
             { code: 'agencia', name: 'Agência' },
           ]),
+      // Pseudo-plano somente do painel admin: equivale ao Pro como cortesia.
+      { code: 'gift', name: 'Gift (Pro)' },
     ],
     [plans],
   )
@@ -587,9 +594,30 @@ export function Admin() {
   })
 
   const setPlan = useMutation({
-    mutationFn: ({ id, plan }: { id: string; plan: string }) => api.users.setPlan(id, plan),
+    mutationFn: ({ id, plan, gift }: { id: string; plan: string; gift?: boolean }) =>
+      api.users.setPlan(id, plan, gift === undefined ? undefined : { gift }),
+    onSuccess: (user, variables) => {
+      const giftPro = variables.plan === 'pro' && variables.gift === true
+      toast.success(
+        giftPro
+          ? `Gift (Pro) concedido a ${user.name}.`
+          : `Plano de ${user.name} agora é ${planLabel(user.plan)}.`,
+      )
+      void queryClient.invalidateQueries({ queryKey: ['users', 'all'] })
+      void queryClient.invalidateQueries({ queryKey: ['plan', 'access'] })
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const setUserType = useMutation({
+    mutationFn: ({ id, type }: { id: string; type: 'user' | 'admin' }) =>
+      api.users.setType(id, type),
     onSuccess: (user) => {
-      toast.success(`Plano de ${user.name} agora é ${planLabel(user.plan)}.`)
+      toast.success(
+        (user.type ?? user.role) === 'admin'
+          ? `${user.name} agora é administrador.`
+          : `${user.name} agora é usuário comum.`,
+      )
       void queryClient.invalidateQueries({ queryKey: ['users', 'all'] })
       void queryClient.invalidateQueries({ queryKey: ['plan', 'access'] })
     },
@@ -598,10 +626,11 @@ export function Admin() {
 
   const saveUser = useMutation({
     mutationFn: (data: UserForm) => {
+      const giftPlan = data.plan === 'gift'
       const shared = {
-        type: data.type,
-        plan: data.plan,
-        gift: data.plan !== 'free' && data.gift,
+        type: giftPlan ? 'user' : data.type,
+        plan: giftPlan ? 'pro' : data.plan,
+        gift: giftPlan,
         status: data.status,
         ...(data.sendCredentials ? { sendCredentials: true } : {}),
       }
@@ -642,10 +671,16 @@ export function Admin() {
   })
 
   const setUserStatus = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: 'active' | 'blocked' }) =>
+    mutationFn: ({ id, status }: { id: string; status: 'active' | 'inactive' | 'blocked' }) =>
       api.users.setStatus(id, status),
     onSuccess: (user) => {
-      toast.success(user.status === 'blocked' ? 'Usuário bloqueado.' : 'Usuário ativado.')
+      toast.success(
+        user.status === 'active'
+          ? 'Usuário ativado.'
+          : user.status === 'blocked'
+            ? 'Usuário bloqueado.'
+            : 'Usuário desativado.',
+      )
       void queryClient.invalidateQueries({ queryKey: ['users', 'all'] })
     },
     onError: (error: Error) => toast.error(error.message),
@@ -956,7 +991,7 @@ export function Admin() {
           tone="success"
         />
         <StatCard
-          label="Pendentes"
+          label="Desativados"
           value={countText(users.filter((user) => user.status === 'inactive').length)}
           icon={<UserX size={16} />}
           tone="warning"
@@ -977,7 +1012,7 @@ export function Admin() {
 
       <div className="flex items-center gap-2 rounded-lg border border-accent-200 bg-accent-50 px-3 py-2 text-xs text-accent-800">
         <ShieldCheck size={15} /> Área restrita a administradores. Admin tem todos os recursos liberados, incluindo
-        exportação, e não paga plano. Contas Gift (cortesia) são concedidas individualmente na aba Usuários. O acesso
+        exportação, e não paga plano. Contas Gift (Pro) (cortesia) são concedidas individualmente na aba Usuários. O acesso
         do comprador é liberado quando o pedido fica como “Liberado”.
       </div>
 
@@ -1074,7 +1109,7 @@ export function Admin() {
             <div>
               <p className="text-sm font-semibold">Usuários</p>
               <p className="text-xs text-ink-500">
-                Cadastre, ative/desative e mude o plano de cada conta.
+                Cadastre, ative/desative (A/D), defina o tipo (usuário/admin) e o plano de cada conta.
               </p>
             </div>
             <Button size="sm" onClick={() => setUserForm({ ...EMPTY_USER_FORM })}>
@@ -1110,7 +1145,11 @@ export function Admin() {
                           user.status === 'blocked' ? 'danger' : user.status === 'inactive' ? 'warning' : 'success'
                         }
                       >
-                        {user.status === 'blocked' ? 'Bloqueado' : user.status === 'inactive' ? 'Inativo' : 'Ativo'}
+                        {user.status === 'blocked'
+                          ? 'D · Bloqueado'
+                          : user.status === 'inactive'
+                            ? 'D · Desativado'
+                            : 'A · Ativo'}
                       </Badge>
                       {user.emailVerified === false ? <Badge tone="warning">E-mail pendente</Badge> : null}
                     </div>
@@ -1119,14 +1158,45 @@ export function Admin() {
                     </p>
                   </div>
                   <Select
-                    value={normalizePlan(user.plan)}
-                    onChange={(event) => setPlan.mutate({ id: user.id, plan: event.target.value })}
-                    className="h-9 w-32"
+                    value={(user.type ?? user.role) === 'admin' ? 'admin' : 'user'}
+                    onChange={(event) =>
+                      setUserType.mutate({
+                        id: user.id,
+                        type: event.target.value === 'admin' ? 'admin' : 'user',
+                      })
+                    }
+                    disabled={user.id === me?.id || setUserType.isPending}
+                    className="h-9 w-28"
+                    aria-label={`Tipo de ${user.name}`}
+                    title={
+                      user.id === me?.id
+                        ? 'Você não pode remover o próprio acesso de administrador'
+                        : 'Alterar tipo de conta (usuário comum ou administrador)'
+                    }
+                  >
+                    <option value="user">Usuário</option>
+                    <option value="admin">Admin</option>
+                  </Select>
+                  <Select
+                    value={userPlanSelectValue(user)}
+                    onChange={(event) => {
+                      const value = event.target.value
+                      if (value === 'gift') {
+                        setPlan.mutate({ id: user.id, plan: 'pro', gift: true })
+                      } else {
+                        setPlan.mutate({ id: user.id, plan: value, gift: false })
+                      }
+                    }}
+                    className="h-9 w-36"
                     aria-label={`Plano de ${user.name}`}
-                    title="Alterar plano do usuário (o status Gift é ajustado em Editar)"
+                    title="Alterar plano do usuário (Gift (Pro) é uma cortesia que equivale ao Pro, sem acesso administrativo)"
                   >
                     {planOptions.map((plan) => (
-                      <option key={plan.code} value={plan.code}>
+                      <option
+                        key={plan.code}
+                        value={plan.code}
+                        disabled={plan.code === 'gift' && user.id === me?.id}
+                      >
                         {plan.name}
                       </option>
                     ))}
@@ -1147,30 +1217,32 @@ export function Admin() {
                     <KeyRound size={15} />
                   </Button>
                   <Button
-                    variant="ghost"
-                    size="icon"
+                    variant="secondary"
+                    size="sm"
                     onClick={() =>
                       setUserStatus.mutate({
                         id: user.id,
-                        status: user.status === 'blocked' ? 'active' : 'blocked',
+                        status: user.status === 'active' ? 'inactive' : 'active',
                       })
                     }
                     disabled={user.id === me?.id || setUserStatus.isPending}
-                    aria-label={
-                      user.status === 'blocked' ? `Ativar ${user.name}` : `Bloquear ${user.name}`
-                    }
+                    aria-label={user.status === 'active' ? `Desativar ${user.name}` : `Ativar ${user.name}`}
                     title={
                       user.id === me?.id
                         ? 'Você não pode desativar a própria conta'
-                        : user.status === 'blocked'
-                          ? 'Ativar usuário'
-                          : 'Bloquear usuário'
+                        : user.status === 'active'
+                          ? 'Desativar usuário (status D)'
+                          : 'Ativar usuário (status A)'
                     }
                   >
-                    {user.status === 'blocked' ? (
-                      <UserCheck size={15} className="text-emerald-600" />
+                    {user.status === 'active' ? (
+                      <>
+                        <UserX size={14} /> Desativar
+                      </>
                     ) : (
-                      <UserX size={15} className="text-amber-600" />
+                      <>
+                        <UserCheck size={14} /> Ativar
+                      </>
                     )}
                   </Button>
                   <Button
@@ -1683,7 +1755,7 @@ export function Admin() {
                 <p className="text-xs text-ink-500">
                   Até 3 planos comerciais ativos e todos pagos (Criador, Pro e Agência). Cada plano define preço, cota
                   mensal de execuções, limite de contas e recursos. Admin não paga e tem todos os recursos liberados
-                  (incluindo exportação). Planos Gift (cortesia) são concedidos individualmente na aba Usuários e não
+                  (incluindo exportação). Planos Gift (Pro) (cortesia) são concedidos individualmente na aba Usuários e não
                   são um 4º plano nem aparecem na vitrine.
                 </p>
               </div>
@@ -2152,12 +2224,14 @@ export function Admin() {
                 id="user-type"
                 value={userForm.type}
                 disabled={userForm.id === me?.id}
-                onChange={(event) =>
+                onChange={(event) => {
+                  const nextType = event.target.value === 'admin' ? 'admin' : 'user'
                   setUserForm({
                     ...userForm,
-                    type: event.target.value === 'admin' ? 'admin' : 'user',
+                    type: nextType,
+                    ...(nextType === 'admin' && userForm.plan === 'gift' ? { plan: 'pro' } : {}),
                   })
-                }
+                }}
               >
                 <option value="user">Usuário comum</option>
                 <option value="admin">Administrador</option>
@@ -2165,14 +2239,33 @@ export function Admin() {
             </Field>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Plano" htmlFor="user-plan">
+              <Field
+                label="Plano"
+                htmlFor="user-plan"
+                hint={
+                  userForm.plan === 'gift'
+                    ? 'Gift (Pro): equivale ao Pro (15.000 execuções, 3 contas e todos os recursos do Pro), sem acesso administrativo. Só o admin concede e não aparece na vitrine.'
+                    : 'Planos comuns exigem assinatura/liberação. Escolha Gift (Pro) para conceder uma cortesia que não expira.'
+                }
+              >
                 <Select
                   id="user-plan"
                   value={userForm.plan}
-                  onChange={(event) => setUserForm({ ...userForm, plan: event.target.value })}
+                  onChange={(event) => {
+                    const value = event.target.value
+                    setUserForm({
+                      ...userForm,
+                      plan: value,
+                      ...(value === 'gift' ? { type: 'user' as const } : {}),
+                    })
+                  }}
                 >
                   {planOptions.map((plan) => (
-                    <option key={plan.code} value={plan.code}>
+                    <option
+                      key={plan.code}
+                      value={plan.code}
+                      disabled={plan.code === 'gift' && userForm.type === 'admin'}
+                    >
                       {plan.name}
                     </option>
                   ))}
@@ -2194,32 +2287,18 @@ export function Admin() {
                     })
                   }
                 >
-                  <option value="active">Ativo</option>
-                  <option value="inactive">Inativo</option>
+                  <option value="active">A · Ativo</option>
+                  <option
+                    value="inactive"
+                    disabled={Boolean(userForm.id && userForm.id === me?.id)}
+                  >
+                    D · Desativado
+                  </option>
                   <option value="blocked" disabled={Boolean(userForm.id && userForm.id === me?.id)}>
-                    Bloqueado
+                    D · Bloqueado
                   </option>
                 </Select>
               </Field>
-            </div>
-
-            <div className="rounded-lg border border-ink-300/60 bg-canvas p-3">
-              <label className="flex items-center gap-2 text-sm text-ink-700">
-                <Switch
-                  checked={userForm.plan !== 'free' && userForm.type !== 'admin' && userForm.gift}
-                  disabled={userForm.plan === 'free' || userForm.type === 'admin'}
-                  onChange={(checked) => setUserForm({ ...userForm, gift: checked })}
-                  label="Plano Gift (cortesia)"
-                />
-                Plano Gift (cortesia)
-              </label>
-              <p className="mt-1.5 text-xs leading-relaxed text-ink-500">
-                {userForm.type === 'admin'
-                  ? 'Administrador já tem acesso total (todos os recursos, incluindo exportação) e não precisa de Gift.'
-                  : userForm.plan === 'free'
-                    ? 'Escolha um plano pago (Criador, Pro ou Agência) para conceder como Gift.'
-                    : 'Concede o plano escolhido sem cobrança e sem expiração; não é revogado por estorno/chargeback da Cakto. Desligue para exigir assinatura paga.'}
-              </p>
             </div>
 
             {userError ? (
