@@ -1,13 +1,20 @@
 import { SUPPORT_EMAIL } from '@/lib/catalog'
 
 /**
- * Links de checkout da Cakto por plano (definidos em FRONT/.env):
+ * Links de checkout da Cakto por plano.
+ * As URLs oficiais atuais ficam embutidas como padrão para funcionar tanto em
+ * desenvolvimento local quanto no build de produção; ainda podem ser
+ * sobrescritas em `FRONT/.env` / `FRONT/.env.production`:
  *   VITE_CHECKOUT_CRIADOR=https://pay.cakto.com.br/...
  *   VITE_CHECKOUT_PRO=https://pay.cakto.com.br/...
  *   VITE_CHECKOUT_AGENCIA=https://pay.cakto.com.br/...
- * Enquanto não estiverem configurados, os CTAs usam um fallback seguro
- * (cadastro no site para visitantes ou e-mail de suporte para quem já tem conta).
  */
+const DEFAULT_CHECKOUT_URLS: Record<string, string> = {
+  criador: 'https://pay.cakto.com.br/vfad4pv_1515405',
+  pro: 'https://pay.cakto.com.br/yovsxai_1515432',
+  agencia: 'https://pay.cakto.com.br/xf3pcdd_1515453',
+}
+
 const CHECKOUT_ENV: Record<string, string | undefined> = {
   criador: import.meta.env.VITE_CHECKOUT_CRIADOR as string | undefined,
   pro: import.meta.env.VITE_CHECKOUT_PRO as string | undefined,
@@ -15,7 +22,7 @@ const CHECKOUT_ENV: Record<string, string | undefined> = {
 }
 
 export function planCheckoutUrl(planCode: string): string | null {
-  const raw = CHECKOUT_ENV[planCode]?.trim()
+  const raw = (CHECKOUT_ENV[planCode]?.trim() || DEFAULT_CHECKOUT_URLS[planCode] || '').trim()
   if (!raw || !/^https?:\/\//i.test(raw)) return null
   return raw
 }

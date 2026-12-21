@@ -19,7 +19,14 @@ por um único `request<T>()` que:
 
 | Variável | Onde | Descrição |
 | --- | --- | --- |
-| `VITE_API_URL` | `.env` / Vercel | URL pública da API (ex.: `https://api.dmgo.com.br`). Vazio = mesma origem (proxy dev / rewrite) |
+| `VITE_API_URL` | `.env` (dev) / `.env.production` (prod) | URL pública da API. Em dev fica vazio (proxy `/api` → `http://localhost:2222`); no build de produção `FRONT/.env.production` define `https://api.dmgo.com.br`. Vazio em produção = mesma origem (rewrite) |
+| `VITE_CHECKOUT_CRIADOR` | `.env` / `.env.production` | Link de checkout Cakto do plano Criador. Padrão embutido: `https://pay.cakto.com.br/vfad4pv_1515405` |
+| `VITE_CHECKOUT_PRO` | `.env` / `.env.production` | Link de checkout Cakto do plano Pro. Padrão embutido: `https://pay.cakto.com.br/yovsxai_1515432` |
+| `VITE_CHECKOUT_AGENCIA` | `.env` / `.env.production` | Link de checkout Cakto do plano Agência. Padrão embutido: `https://pay.cakto.com.br/xf3pcdd_1515453` |
+
+Os links de checkout têm padrão embutido em `src/lib/checkout.ts` (funcionam em dev local e em
+produção mesmo sem `.env`); as variáveis acima só sobrescrevem esses valores. O `.env.production`
+versionado já aponta para `https://api.dmgo.com.br` e os 3 checkouts oficiais.
 
 ## 2. Sessão e armazenamento
 

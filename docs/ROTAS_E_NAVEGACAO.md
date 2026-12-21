@@ -235,7 +235,8 @@ Outros elementos do shell:
   modal de compra que cria pedido (`POST /orders`).
 - Meus pedidos com status, cancelamento e orientação de comprovante por e-mail.
 - Cards dos 3 planos pagos (cota de execuções, contas, preço) com CTA que usa o link de checkout
-  da Cakto quando configurado (`lib/checkout.ts`) e, sem checkout, abre e-mail para o suporte.
+  da Cakto (`lib/checkout.ts`; URLs padrão embutidas, sobrescrevíveis por `VITE_CHECKOUT_*`) e,
+  sem checkout válido, abre e-mail para o suporte.
 
 ### Plans (`/planos`)
 
@@ -258,8 +259,9 @@ Outros elementos do shell:
   (`/vendas/fluxo-dmgo.webp`), recursos, simulador de volume (slider de comentários/mês →
   horas poupadas + plano indicado), planos dinâmicos de `GET /catalog/plans` (fallback local se
   a API falhar), FAQ em `<details>` e fechamento com CTA.
-- CTAs de planos: visitante → `planCtaHref` (checkout Cakto `VITE_CHECKOUT_CRIADOR/PRO/AGENCIA`
-  ou `/cadastro?plano=...` como fallback); logado → `/planos`.
+- CTAs de planos: visitante → `planCtaHref` (checkout Cakto `VITE_CHECKOUT_CRIADOR/PRO/AGENCIA`;
+  padrão embutido em `lib/checkout.ts` com os links atuais, e `/cadastro?plano=...` como fallback
+  se nenhuma URL válida existir); logado → `/planos`.
 - `document.title` e `meta description` ajustados ao entrar e restaurados ao sair; imagens com
   `loading="lazy"` (exceto hero) e dimensões explícitas.
 

@@ -24,16 +24,26 @@ Scripts:
 | `npm run preview` | pré-visualização do build |
 | `npm run lint` | `tsc --noEmit` (verificação de tipos) |
 
-Configure `VITE_API_URL` com a URL pública da API em produção. Em desenvolvimento, deixe vazio
-(o proxy do Vite encaminha `/api` para `http://localhost:2222`, porta `PORT` da API). Para testar
-OAuth/webhooks com a URL HTTPS do ngrok estático, suba o gateway same-site da API
-(`npm run dev:gateway` na API) e abra o front pela URL do túnel — detalhes em
+Configure `VITE_API_URL` com a URL pública da API em produção. O `.env.production` versionado
+já define `https://api.dmgo.com.br` (carregado automaticamente por `vite build`). Em
+desenvolvimento, deixe vazio (o proxy do Vite encaminha `/api` para `http://localhost:2222`, porta
+`PORT` da API). Para testar OAuth/webhooks com a URL HTTPS do ngrok estático, suba o gateway
+same-site da API (`npm run dev:gateway` na API) e abra o front pela URL do túnel — detalhes em
 `../API/docs/AMBIENTE_E_CONFIGURACAO.md`.
 
-Os CTAs de plano usam os links de checkout da Cakto definidos no `.env`:
-`VITE_CHECKOUT_CRIADOR`, `VITE_CHECKOUT_PRO` e `VITE_CHECKOUT_AGENCIA`. Se ficarem vazios, a
-página de vendas leva o visitante para `/cadastro?plano=<código>` e o painel abre um e-mail para o
-suporte com o plano desejado.
+Os CTAs de plano usam os links de checkout da Cakto. As URLs oficiais dos 3 planos já ficam
+embutidas como padrão em `src/lib/checkout.ts` (funcionam em dev local e no build de produção) e
+podem ser sobrescritas em `.env` / `.env.production` por `VITE_CHECKOUT_CRIADOR`,
+`VITE_CHECKOUT_PRO` e `VITE_CHECKOUT_AGENCIA`. O `.env.production` versionado aponta
+`VITE_API_URL=https://api.dmgo.com.br`; no build de produção o Vite carrega esse arquivo
+automaticamente (`vite build --mode production`). Sem nenhuma URL válida, a página de vendas leva
+o visitante para `/cadastro?plano=<código>` e o painel abre um e-mail para o suporte.
+
+| Plano | Link de checkout |
+| --- | --- |
+| Criador | `https://pay.cakto.com.br/vfad4pv_1515405` |
+| Pro | `https://pay.cakto.com.br/yovsxai_1515432` |
+| Agência | `https://pay.cakto.com.br/xf3pcdd_1515453` |
 
 ## Funcionalidades
 
