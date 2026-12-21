@@ -516,7 +516,7 @@ export function Automations() {
     <div className="space-y-5">
       <PageHeader
         title="Automações"
-        description="Quando alguém comentar, o Comentou responde em público e envia a DM com spintax e link rastreado."
+        description="Quando alguém comentar, o DMGo responde em público e envia a DM com spintax e link rastreado."
         actions={
           <Button
             onClick={() => {

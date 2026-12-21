@@ -19,6 +19,7 @@ const Dashboard = lazy(() => import('@/pages/Dashboard').then((module) => ({ def
 const Automations = lazy(() => import('@/pages/Automations').then((module) => ({ default: module.Automations })))
 const Accounts = lazy(() => import('@/pages/Accounts').then((module) => ({ default: module.Accounts })))
 const Links = lazy(() => import('@/pages/Links').then((module) => ({ default: module.Links })))
+const Broadcasts = lazy(() => import('@/pages/Broadcasts').then((module) => ({ default: module.Broadcasts })))
 const ActivityPage = lazy(() => import('@/pages/Activity').then((module) => ({ default: module.ActivityPage })))
 const Plans = lazy(() => import('@/pages/Plans').then((module) => ({ default: module.Plans })))
 const Store = lazy(() => import('@/pages/Store').then((module) => ({ default: module.Store })))
@@ -59,8 +60,8 @@ function SessionBootstrap() {
       logout()
       if (window.location.pathname !== '/login') navigate('/login', { replace: true })
     }
-    window.addEventListener('comentou:unauthorized', onUnauthorized)
-    return () => window.removeEventListener('comentou:unauthorized', onUnauthorized)
+    window.addEventListener('dmgo:unauthorized', onUnauthorized)
+    return () => window.removeEventListener('dmgo:unauthorized', onUnauthorized)
   }, [logout, navigate])
 
   useEffect(() => {
@@ -146,6 +147,14 @@ export default function App() {
                   element={
                     <RequirePlanResource resource="shortLinks">
                       <Links />
+                    </RequirePlanResource>
+                  }
+                />
+                <Route
+                  path="disparos"
+                  element={
+                    <RequirePlanResource resource="broadcasts">
+                      <Broadcasts />
                     </RequirePlanResource>
                   }
                 />

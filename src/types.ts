@@ -40,6 +40,7 @@ export type PlanResource =
   | 'analytics'
   | 'tiktokBeta'
   | 'store'
+  | 'broadcasts'
   | 'exportData'
 
 export type PlanResources = Record<PlanResource, boolean>
@@ -70,6 +71,8 @@ export interface PlanAccess {
   planName: string | null
   isPaid: boolean
   isAdmin: boolean
+  /** Plano Gift (cortesia) concedido manualmente pelo admin: não expira. */
+  isGift: boolean
   expired: boolean
   resources: PlanResources
   canExport: boolean
@@ -82,6 +85,53 @@ export interface PlanAccess {
   monthlyUsagePercent: number
   quotaState: QuotaState
   maxSocialAccounts: number
+}
+
+export type BroadcastStatus = 'DRAFT' | 'SENDING' | 'PAUSED' | 'COMPLETED' | 'CANCELED'
+
+export interface BroadcastCampaign {
+  id: string
+  userId: string
+  socialAccountId: string
+  name: string
+  messageText: string
+  status: BroadcastStatus
+  batchSize: number
+  intervalMinutes: number
+  generation: number
+  totalRecipients: number
+  pendingCount: number
+  sentCount: number
+  failedCount: number
+  skippedCount: number
+  nextBatchAt: string | null
+  startedAt: string | null
+  lastBatchAt: string | null
+  completedAt: string | null
+  lastError: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface BroadcastAudience {
+  socialAccountId: string
+  total: number
+  eligible: number
+  limit: number
+  source: 'interactions'
+  batchSize: number
+  intervalMinutes: number
+}
+
+export interface BroadcastInput {
+  name: string
+  socialAccountId: string
+  messageText: string
+}
+
+export interface BroadcastUpdateInput {
+  name?: string
+  messageText?: string
 }
 
 export type ProductType = 'course' | 'orientation' | 'mentorship' | 'consulting'
@@ -293,7 +343,7 @@ export interface OAuthCandidate {
   metadata: Record<string, unknown>
   alreadyConnected: boolean
   existingAccountId: string | null
-  /** false quando a conta já está conectada em outro usuário do Comentou. */
+  /** false quando a conta já está conectada em outro usuário do DMGo. */
   available: boolean
 }
 
@@ -419,6 +469,7 @@ export interface DashboardSummary {
     planName: string | null
     isPaid: boolean
     isAdmin: boolean
+    isGift: boolean
     expired: boolean
     source: string
     subscriptionStatus: string | null

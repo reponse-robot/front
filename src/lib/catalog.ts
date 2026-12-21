@@ -8,7 +8,7 @@ import type {
   SocialPlatform,
 } from '@/types'
 
-export const SUPPORT_EMAIL = 'contato@comentou.app.br'
+export const SUPPORT_EMAIL = 'contato@dmgo.com.br'
 export const SLOGAN = 'Comentou, chegou na DM.'
 
 export const PLAN_RESOURCE_LABELS: PlanResourceLabels = {
@@ -18,6 +18,7 @@ export const PLAN_RESOURCE_LABELS: PlanResourceLabels = {
   analytics: 'Relatórios e métricas avançadas',
   tiktokBeta: 'TikTok (beta)',
   store: 'Loja de serviços',
+  broadcasts: 'Disparos em lote para contatos',
   exportData: 'Exportação completa de dados',
 }
 

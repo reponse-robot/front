@@ -1,13 +1,13 @@
 {
-  "name": "Comentou — Comentou, chegou na DM.",
-  "short_name": "Comentou",
+  "name": "DMGo — Comentou, chegou na DM.",
+  "short_name": "DMGo",
   "description": "Automação de comentários para criadores e infoprodutores: responda em público e envie a DM automaticamente no Instagram e Facebook.",
   "lang": "pt-BR",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#fbf7fa",
-  "theme_color": "#d91a70",
+  "background_color": "#f7fafc",
+  "theme_color": "#0d9488",
   "icons": [
     {
       "src": "/favicon.svg",

@@ -122,15 +122,15 @@ export function exportBundleToCsv(bundle: ExportBundle, plan: string, canExport:
     }
   }
   const csv = Papa.unparse(rows, { columns: ['secao', ...sections(bundle).flatMap((s) => s.columns)] })
-  downloadBlob(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }), `comentou-export-${plan}-${stamp()}.csv`)
+  downloadBlob(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }), `dmgo-export-${plan}-${stamp()}.csv`)
 }
 
 export function exportBundleToPdf(bundle: ExportBundle, plan: string, canExport: boolean): void {
   assertCanExport(canExport)
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' })
   doc.setFontSize(18)
-  doc.setTextColor('#d91a70')
-  doc.text('Comentou — Exportação completa', 40, 44)
+  doc.setTextColor('#0d9488')
+  doc.text('DMGo — Exportação completa', 40, 44)
   doc.setFontSize(10)
   doc.setTextColor('#44405c')
   doc.text(
@@ -147,14 +147,14 @@ export function exportBundleToPdf(bundle: ExportBundle, plan: string, canExport:
         ? `${section.name} (exibindo ${shownRows.length} de ${section.rows.length}; use CSV/Excel para a lista completa)`
         : `${section.name} (${section.rows.length})`
     doc.setFontSize(12)
-    doc.setTextColor('#7c3aed')
+    doc.setTextColor('#2563eb')
     doc.text(heading, 40, startY)
     autoTable(doc, {
       startY: startY + 8,
       head: [section.columns],
       body: shownRows.map((row) => section.columns.map((column) => cell(row[column]).slice(0, 120))),
       styles: { fontSize: 7, cellPadding: 3, overflow: 'linebreak' },
-      headStyles: { fillColor: [217, 26, 112], textColor: 255, fontSize: 7 },
+      headStyles: { fillColor: [13, 148, 136], textColor: 255, fontSize: 7 },
       margin: { left: 40, right: 40 },
     })
     const lastY = (doc as unknown as { lastAutoTable?: { finalY?: number } }).lastAutoTable?.finalY ?? startY + 30
@@ -165,7 +165,7 @@ export function exportBundleToPdf(bundle: ExportBundle, plan: string, canExport:
     }
   }
 
-  doc.save(`comentou-export-${plan}-${stamp()}.pdf`)
+  doc.save(`dmgo-export-${plan}-${stamp()}.pdf`)
 }
 
 export function exportBundleToXlsx(bundle: ExportBundle, plan: string, canExport: boolean): void {
@@ -186,5 +186,5 @@ export function exportBundleToXlsx(bundle: ExportBundle, plan: string, canExport
     const sheet = XLSX.utils.json_to_sheet(rows, { header: section.columns })
     XLSX.utils.book_append_sheet(workbook, sheet, section.name.slice(0, 31))
   }
-  XLSX.writeFile(workbook, `comentou-export-${plan}-${stamp()}.xlsx`)
+  XLSX.writeFile(workbook, `dmgo-export-${plan}-${stamp()}.xlsx`)
 }

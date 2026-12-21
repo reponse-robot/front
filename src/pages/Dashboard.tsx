@@ -162,6 +162,7 @@ export function Dashboard() {
                 <Sparkles size={11} /> Plano {summary?.plan.planName ?? planLabel(summary?.plan.plan ?? user?.plan)}
               </Badge>
               {summary?.plan.isAdmin ? <Badge tone="accent">Admin</Badge> : null}
+              {summary?.plan.isGift ? <Badge tone="accent">Gift (cortesia)</Badge> : null}
               {summary?.plan.expired ? <Badge tone="warning">Assinatura vencida</Badge> : null}
               {summary?.plan.currentPeriodEnd ? (
                 <span className="text-[11px] text-ink-500">
@@ -316,12 +317,12 @@ export function Dashboard() {
                   <AreaChart data={analytics.daily} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
                     <defs>
                       <linearGradient id="sentGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#d91a70" stopOpacity={0.35} />
-                        <stop offset="100%" stopColor="#d91a70" stopOpacity={0} />
+                        <stop offset="0%" stopColor="#0d9488" stopOpacity={0.35} />
+                        <stop offset="100%" stopColor="#0d9488" stopOpacity={0} />
                       </linearGradient>
                       <linearGradient id="clickGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#7c3aed" stopOpacity={0.3} />
-                        <stop offset="100%" stopColor="#7c3aed" stopOpacity={0} />
+                        <stop offset="0%" stopColor="#2563eb" stopOpacity={0.3} />
+                        <stop offset="100%" stopColor="#2563eb" stopOpacity={0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} vertical={false} />
@@ -331,8 +332,8 @@ export function Dashboard() {
                       contentStyle={{ borderRadius: 12, border: '1px solid var(--chart-grid)', fontSize: 12 }}
                       labelFormatter={(label) => `Dia ${label}`}
                     />
-                    <Area type="monotone" dataKey="sent" name="Respostas" stroke="#d91a70" strokeWidth={2} fill="url(#sentGradient)" />
-                    <Area type="monotone" dataKey="clicks" name="Cliques" stroke="#7c3aed" strokeWidth={2} fill="url(#clickGradient)" />
+                    <Area type="monotone" dataKey="sent" name="Respostas" stroke="#0d9488" strokeWidth={2} fill="url(#sentGradient)" />
+                    <Area type="monotone" dataKey="clicks" name="Cliques" stroke="#2563eb" strokeWidth={2} fill="url(#clickGradient)" />
                   </AreaChart>
                 </ResponsiveContainer>
               ) : null}
@@ -411,8 +412,8 @@ export function Dashboard() {
                 <XAxis dataKey="platform" tick={chartTick} />
                 <YAxis tick={chartTick} allowDecimals={false} />
                 <Tooltip contentStyle={{ borderRadius: 12, border: '1px solid var(--chart-grid)', fontSize: 12 }} />
-                <Bar dataKey="sent" name="Enviadas" fill="#d91a70" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="total" name="Total" fill="#7c3aed" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="sent" name="Enviadas" fill="#0d9488" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="total" name="Total" fill="#2563eb" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>

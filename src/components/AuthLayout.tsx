@@ -56,16 +56,16 @@ export function AuthLayout({ children }: { children: ReactNode }) {
             Transforme comentários em DM, conversas e vendas.
           </h2>
           <p className="mt-3 max-w-md text-sm leading-relaxed text-white/80">
-            O Comentou escuta os comentários dos seus posts, responde em público e envia a mensagem certa
+            O DMGo escuta os comentários dos seus posts, responde em público e envia a mensagem certa
             na DM — com cotas mensais transparentes e fila em MongoDB.
           </p>
         </div>
 
         <div className="relative my-4 flex min-h-0 flex-1 items-center justify-center">
           <img
-            src="/login-robot.webp"
-            alt="Robô do Comentou respondendo comentários e enviando DMs"
-            className="h-full max-h-[330px] w-full select-none object-contain drop-shadow-[0_22px_38px_rgba(30,10,50,0.35)]"
+            src="/mascote-dmgo.webp"
+            alt="Mascote robô do DMGo respondendo comentários e enviando DMs"
+            className="aspect-square h-auto max-h-[330px] w-full max-w-[330px] select-none rounded-[28px] border border-white/20 object-cover shadow-float"
             draggable={false}
           />
         </div>

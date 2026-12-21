@@ -16,6 +16,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Send,
   Settings,
   ShieldCheck,
   Store,
@@ -55,11 +56,12 @@ const baseGroups: NavGroup[] = [
       { to: '/automacoes', label: 'Automações', icon: Bot, resource: 'automations' },
       { to: '/contas', label: 'Contas conectadas', icon: Instagram, resource: 'socialAccounts' },
       { to: '/links', label: 'Links curtos', icon: Link2, resource: 'shortLinks' },
+      { to: '/disparos', label: 'Disparos em lote', icon: Send, resource: 'broadcasts' },
       { to: '/atividade', label: 'Atividade', icon: Activity },
     ],
   },
   {
-    label: 'Comentou',
+    label: 'DMGo',
     items: [
       { to: '/planos', label: 'Meu plano', icon: CreditCard },
       { to: '/loja', label: 'Loja de serviços', icon: Store, resource: 'store' },
@@ -223,11 +225,28 @@ export function AppShell() {
 
       <div className="border-t border-ink-300/70 p-3">
         {planAccess ? (
-          activePlan ? (
+          planAccess.isAdmin ? (
+            <div className="rounded-lg border border-brand-200 bg-brand-50 p-3">
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-brand-800">
+                <Zap size={12} /> Admin · acesso total
+              </p>
+              <p className="mt-1 text-[11px] leading-relaxed text-brand-800/80">
+                Todos os recursos liberados, sem cobrança e sem limite de uso.
+              </p>
+              <NavLink to="/gestao" className="mt-2 inline-block text-[11px] font-semibold text-brand-700">
+                Ir para a gestão →
+              </NavLink>
+            </div>
+          ) : activePlan ? (
             <div className="rounded-lg bg-brand-50 p-3">
               <div className="flex items-center justify-between gap-2">
                 <p className="flex items-center gap-1.5 text-[11px] font-semibold text-brand-800">
                   <Zap size={12} /> Plano {planLabel(planCode)}
+                  {planAccess.isGift ? (
+                    <span className="rounded-full bg-accent-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-accent-800">
+                      Gift
+                    </span>
+                  ) : null}
                 </p>
                 <span className="text-[11px] font-medium tabular-nums text-brand-800">
                   {quotaPercent}%
@@ -238,6 +257,7 @@ export function AppShell() {
               </div>
               <p className="mt-1.5 text-[11px] leading-relaxed text-brand-800/75">
                 {formatQuota(planAccess.monthlyActionsUsed)} de {formatQuota(planAccess.monthlyQuota)} execuções neste mês
+                {planAccess.isGift ? ' · cortesia' : ''}
               </p>
               <NavLink to="/planos" className="mt-1 inline-block text-[11px] font-semibold text-brand-700">
                 Ver planos →
@@ -303,7 +323,7 @@ export function AppShell() {
 
           <div className="hidden items-center gap-2 text-sm text-ink-500 md:flex">
             <span>
-              {current?.group ?? (location.pathname.startsWith('/configuracoes') ? 'Conta' : 'Comentou')}
+              {current?.group ?? (location.pathname.startsWith('/configuracoes') ? 'Conta' : 'DMGo')}
             </span>
             <span className="text-ink-400">/</span>
             <span className="font-medium text-ink-800">
@@ -313,7 +333,8 @@ export function AppShell() {
 
           <div className="ml-auto flex items-center gap-2">
             <Badge tone="brand" className="hidden sm:inline-flex">
-              {planLabel(planCode)}
+              {planAccess?.isAdmin ? 'Admin' : planLabel(planCode)}
+              {planAccess?.isGift ? ' · Gift' : ''}
             </Badge>
             {planAccess?.expired ? (
               <Badge tone="warning" className="hidden sm:inline-flex">

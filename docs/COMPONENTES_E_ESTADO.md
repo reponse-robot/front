@@ -10,7 +10,7 @@ FRONT/src/
 │   ├── ui.tsx              primitivas (Button, Card, Modal, Field, Switch, …)
 │   ├── AppShell.tsx        layout autenticado + navegação + cota
 │   ├── AuthLayout.tsx      layout de login/cadastro com painel gradiente
-│   ├── Logo.tsx            marca Comentou (SVG + wordmark)
+│   ├── Logo.tsx            marca DMGo (SVG + wordmark)
 │   ├── PlanGate.tsx        RequirePlanResource + PlanUpgradeGate
 │   └── PrivacySeal.tsx     selo de privacidade (compact/full)
 ├── hooks/
@@ -23,8 +23,8 @@ FRONT/src/
 │   └── utils.ts            cn(), iniciais
 ├── pages/                  uma página por rota (ver ROTAS_E_NAVEGACAO.md)
 ├── stores/
-│   ├── auth.ts             sessão persistida (comentou.auth) + migração legada
-│   └── theme.ts            tema claro/escuro (comentou.theme) + migração legada
+│   ├── auth.ts             sessão persistida (dmgo.auth) + migração legada
+│   └── theme.ts            tema claro/escuro (dmgo.theme) + migração legada
 ├── styles/globals.css      tokens CSS, dark mode, utilitários
 └── types.ts                contratos de domínio
 ```
@@ -34,7 +34,7 @@ FRONT/src/
 | Tipo de estado | Onde | Observação |
 | --- | --- | --- |
 | Sessão (user + token) | `stores/auth.ts` (Zustand persist) | fonte para `RequireAuth` e `RequireAdmin` |
-| Tema | `stores/theme.ts` (hook local + localStorage) | aplica `.dark` no `<html>` antes do primeiro render; só persiste em `comentou.theme` quando o usuário alterna (primeira visita segue o sistema) |
+| Tema | `stores/theme.ts` (hook local + localStorage) | aplica `.dark` no `<html>` antes do primeiro render; só persiste em `dmgo.theme` quando o usuário alterna (primeira visita segue o sistema) |
 | Dados do servidor | React Query | cache, refetch e invalidação por chave |
 | Acesso ao plano | `usePlanAccess()` | cache de 60s; compartilhado por AppShell e guards |
 | Formulários/modais | estado local dos componentes | validação no cliente + erros da API |
@@ -71,9 +71,9 @@ Não há estado global adicional (Redux ou Context). Dados do usuário logado s�
 
 ### `AuthLayout`
 
-- Duas colunas: painel de marca com `.brand-gradient`, headline, ilustração original
-  `/login-robot.webp` (robô fofo respondendo comentários/DMs nas cores da marca, fundo
-  transparente), bullets de valor e rodapé; à direita o formulário em cartão.
+- Duas colunas: painel de marca com `.brand-gradient`, headline, novo mascote DMGo em
+  `/mascote-dmgo.webp` (robô entregador de cabeça cúbica, boné âmbar e emblema de avião de papel,
+  fundo navy/teal) em card arredondado, bullets de valor e rodapé; à direita o formulário em cartão.
 - Inclui `PrivacySeal` compacto.
 
 ### Primitivas (`ui.tsx`)
@@ -92,7 +92,7 @@ Não há estado global adicional (Redux ou Context). Dados do usuário logado s�
 
 ### `catalog.ts`
 
-- `SUPPORT_EMAIL = 'contato@comentou.app.br'`, `SLOGAN = 'Comentou, chegou na DM.'`
+- `SUPPORT_EMAIL = 'contato@dmgo.com.br'`, `SLOGAN = 'Comentou, chegou na DM.'`
 - `PLAN_RESOURCE_LABELS` (7 recursos), `PRODUCT_TYPE_LABELS`/`PLURALS`,
   `ORDER_STATUS_LABELS`/`TONES`, `INTERACTION_STATUS_LABELS`/`TONES`, `PLATFORM_LABELS`.
 - `normalizePlan` (`plus`/`basic` → `criador`), `planLabel`, `isPaidPlan`, `canExportData`.
@@ -119,9 +119,9 @@ data em pt-BR.
 - Fontes Inter/Sora vêm do Google Fonts (divulgado na página de privacidade).
 
 - `main.tsx` aplica o tema resolvido antes de renderizar e registra `/sw.js` apenas em produção.
-- `public/sw.js` (cache `comentou-shell-v1`) guarda somente o app shell e arquivos estáticos;
+- `public/sw.js` (cache `dmgo-shell-v1`) guarda somente o app shell e arquivos estáticos;
   **não** armazena respostas da API.
-- `public/site.webmanifest` define nome, cores (`theme_color #d91a70`, `background_color #fbf7fa`)
+- `public/site.webmanifest` define nome (`DMGo`), cores (`theme_color #0d9488`, `background_color #f7fafc`)
   e ícones 192/512 + SVG.
 
 ## 6. Convenções de código

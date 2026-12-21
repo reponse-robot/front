@@ -10,6 +10,10 @@ import type {
   CaktoStatus,
   AutomationInput,
   AutomationRule,
+  BroadcastAudience,
+  BroadcastCampaign,
+  BroadcastInput,
+  BroadcastUpdateInput,
   DashboardAnalytics,
   DashboardSummary,
   ExportBundle,
@@ -59,6 +63,7 @@ export class ApiError extends Error {
 function readToken(): string | null {
   try {
     const raw =
+      localStorage.getItem('dmgo.auth') ??
       localStorage.getItem('comentou.auth') ??
       localStorage.getItem('kalisto.auth') ??
       localStorage.getItem('orbesaldo.auth')
@@ -128,7 +133,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       path !== '/auth/login' &&
       typeof window !== 'undefined'
     ) {
-      window.dispatchEvent(new Event('comentou:unauthorized'))
+      window.dispatchEvent(new Event('dmgo:unauthorized'))
     }
     throw new ApiError(friendlyMessage(path, response.status, payload?.message), response.status, payload ?? undefined)
   }
@@ -203,6 +208,8 @@ export const api = {
       type: 'user' | 'admin'
       plan: string
       status: 'active' | 'inactive' | 'blocked'
+      /** Se true (padrão quando o plano é pago), concede o plano como Gift/cortesia. */
+      gift?: boolean
       /** Se true, a API envia a senha por e-mail para o usuário. */
       sendCredentials?: boolean
     }) =>
@@ -218,6 +225,8 @@ export const api = {
         password?: string
         type?: 'user' | 'admin'
         plan?: string
+        /** Gift/cortesia: plano liberado manualmente sem expiração. */
+        gift?: boolean
         status?: 'active' | 'inactive' | 'blocked'
         sendCredentials?: boolean
         generatePassword?: boolean
@@ -299,6 +308,29 @@ export const api = {
       request<AutomationRule>(`/automations/${id}/duplicate`, { method: 'POST' }),
     remove: (id: string) =>
       request<{ id: string; removed: boolean }>(`/automations/${id}`, { method: 'DELETE' }),
+  },
+
+  broadcasts: {
+    list: () => request<BroadcastCampaign[]>('/broadcasts'),
+    audience: (socialAccountId: string) =>
+      request<BroadcastAudience>(`/broadcasts/audience${query({ socialAccountId })}`),
+    create: (input: BroadcastInput) =>
+      request<BroadcastCampaign>('/broadcasts', { method: 'POST', body: JSON.stringify(input) }),
+    update: (id: string, input: BroadcastUpdateInput) =>
+      request<BroadcastCampaign>(`/broadcasts/${encodeURIComponent(id)}`, {
+        method: 'PUT',
+        body: JSON.stringify(input),
+      }),
+    start: (id: string) =>
+      request<BroadcastCampaign>(`/broadcasts/${encodeURIComponent(id)}/start`, { method: 'POST' }),
+    pause: (id: string) =>
+      request<BroadcastCampaign>(`/broadcasts/${encodeURIComponent(id)}/pause`, { method: 'POST' }),
+    cancel: (id: string) =>
+      request<BroadcastCampaign>(`/broadcasts/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+    remove: (id: string) =>
+      request<{ id: string; removed: boolean }>(`/broadcasts/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      }),
   },
 
   links: {

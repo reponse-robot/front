@@ -171,6 +171,7 @@ const DEFAULT_PLAN_RESOURCES: PlanResources = {
   analytics: false,
   tiktokBeta: false,
   store: true,
+  broadcasts: false,
   exportData: false,
 }
 
@@ -255,6 +256,8 @@ interface UserForm {
   password: string
   type: 'user' | 'admin'
   plan: string
+  /** Plano Gift (cortesia): liberado manualmente pelo admin, não expira. */
+  gift: boolean
   status: 'active' | 'inactive' | 'blocked'
   /** Envia as credenciais (senha informada ou gerada pela API) por e-mail. */
   sendCredentials: boolean
@@ -267,6 +270,7 @@ const EMPTY_USER_FORM: UserForm = {
   password: '',
   type: 'user',
   plan: 'criador',
+  gift: true,
   status: 'active',
   sendCredentials: true,
 }
@@ -278,6 +282,7 @@ function toUserForm(user: {
   type?: 'user' | 'admin'
   role?: 'user' | 'admin'
   plan: string
+  manualAccess?: boolean
   status: 'active' | 'inactive' | 'blocked'
 }): UserForm {
   return {
@@ -287,6 +292,7 @@ function toUserForm(user: {
     password: '',
     type: (user.type ?? user.role) === 'admin' ? 'admin' : 'user',
     plan: normalizePlan(user.plan),
+    gift: user.manualAccess === true,
     status: user.status === 'blocked' ? 'blocked' : user.status === 'inactive' ? 'inactive' : 'active',
     sendCredentials: false,
   }
@@ -595,6 +601,7 @@ export function Admin() {
       const shared = {
         type: data.type,
         plan: data.plan,
+        gift: data.plan !== 'free' && data.gift,
         status: data.status,
         ...(data.sendCredentials ? { sendCredentials: true } : {}),
       }
@@ -885,7 +892,7 @@ export function Admin() {
     <div className="space-y-5">
       <PageHeader
         title="Administração"
-        description="Serviços, pedidos, usuários, planos, fila FIFO e webhooks do Comentou."
+        description="Serviços, pedidos, usuários, planos, fila FIFO e webhooks do DMGo."
       />
 
       <nav
@@ -969,9 +976,9 @@ export function Admin() {
       </div>
 
       <div className="flex items-center gap-2 rounded-lg border border-accent-200 bg-accent-50 px-3 py-2 text-xs text-accent-800">
-        <ShieldCheck size={15} /> Área restrita a administradores. Admin tem todos os recursos liberados, exceto
-        exportação: para exportar, o plano do admin também precisa ter “Exportação de dados”. O acesso do comprador
-        é liberado quando o pedido fica como “Liberado”.
+        <ShieldCheck size={15} /> Área restrita a administradores. Admin tem todos os recursos liberados, incluindo
+        exportação, e não paga plano. Contas Gift (cortesia) são concedidas individualmente na aba Usuários. O acesso
+        do comprador é liberado quando o pedido fica como “Liberado”.
       </div>
 
       {tab === 'orders' || tab === 'users' ? (
@@ -1095,6 +1102,9 @@ export function Admin() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="truncate text-sm font-medium">{user.name}</p>
                       {(user.type ?? user.role) === 'admin' ? <Badge tone="accent">Admin</Badge> : null}
+                      {user.manualAccess === true && (user.type ?? user.role) !== 'admin' ? (
+                        <Badge tone="accent">Gift</Badge>
+                      ) : null}
                       <Badge
                         tone={
                           user.status === 'blocked' ? 'danger' : user.status === 'inactive' ? 'warning' : 'success'
@@ -1113,7 +1123,7 @@ export function Admin() {
                     onChange={(event) => setPlan.mutate({ id: user.id, plan: event.target.value })}
                     className="h-9 w-32"
                     aria-label={`Plano de ${user.name}`}
-                    title="Alterar plano do usuário"
+                    title="Alterar plano do usuário (o status Gift é ajustado em Editar)"
                   >
                     {planOptions.map((plan) => (
                       <option key={plan.code} value={plan.code}>
@@ -1672,8 +1682,9 @@ export function Admin() {
                 <p className="text-sm font-semibold">Planos</p>
                 <p className="text-xs text-ink-500">
                   Até 3 planos comerciais ativos e todos pagos (Criador, Pro e Agência). Cada plano define preço, cota
-                  mensal de execuções, limite de contas e recursos. Admin não paga e tem tudo, exceto exportação (que
-                  depende do plano).
+                  mensal de execuções, limite de contas e recursos. Admin não paga e tem todos os recursos liberados
+                  (incluindo exportação). Planos Gift (cortesia) são concedidos individualmente na aba Usuários e não
+                  são um 4º plano nem aparecem na vitrine.
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
@@ -1789,7 +1800,7 @@ export function Admin() {
           setFormError('')
         }}
         title={form?.id ? 'Editar serviço' : 'Novo serviço'}
-        description="O que aparece na loja do Comentou para os usuários."
+        description="O que aparece na loja do DMGo para os usuários."
         width="max-w-2xl"
         footer={
           <>
@@ -2134,7 +2145,7 @@ export function Admin() {
               hint={
                 userForm.id === me?.id
                   ? 'Você não pode remover o próprio acesso de administrador.'
-                  : 'Administrador não paga plano e tem todos os recursos liberados, exceto exportação (depende do recurso no plano dele).'
+                  : 'Administrador não paga plano e tem todos os recursos liberados, incluindo exportação.'
               }
             >
               <Select
@@ -2190,6 +2201,25 @@ export function Admin() {
                   </option>
                 </Select>
               </Field>
+            </div>
+
+            <div className="rounded-lg border border-ink-300/60 bg-canvas p-3">
+              <label className="flex items-center gap-2 text-sm text-ink-700">
+                <Switch
+                  checked={userForm.plan !== 'free' && userForm.type !== 'admin' && userForm.gift}
+                  disabled={userForm.plan === 'free' || userForm.type === 'admin'}
+                  onChange={(checked) => setUserForm({ ...userForm, gift: checked })}
+                  label="Plano Gift (cortesia)"
+                />
+                Plano Gift (cortesia)
+              </label>
+              <p className="mt-1.5 text-xs leading-relaxed text-ink-500">
+                {userForm.type === 'admin'
+                  ? 'Administrador já tem acesso total (todos os recursos, incluindo exportação) e não precisa de Gift.'
+                  : userForm.plan === 'free'
+                    ? 'Escolha um plano pago (Criador, Pro ou Agência) para conceder como Gift.'
+                    : 'Concede o plano escolhido sem cobrança e sem expiração; não é revogado por estorno/chargeback da Cakto. Desligue para exigir assinatura paga.'}
+              </p>
             </div>
 
             {userError ? (
@@ -2318,8 +2348,9 @@ export function Admin() {
             <div className="rounded-lg border border-ink-300/60 bg-canvas p-3">
               <p className="text-sm font-medium text-ink-800">Recursos incluídos</p>
               <p className="mt-0.5 text-xs text-ink-500">
-                Ligue o que este plano pode acessar. O plano Criador não inclui relatórios avançados, exportação nem
-                TikTok beta (eles ficam no Pro e na Agência). Exportação não tem bypass de admin.
+                Ligue o que este plano pode acessar. O plano Criador não inclui relatórios avançados nem exportação
+                (eles ficam no Pro e na Agência). O recurso TikTok (beta) é reservado para roadmap e não é anunciado
+                nos planos por enquanto. Para usuários comuns, exportação é recurso pago; admin tem acesso total.
               </p>
               <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {Object.entries(resourceLabels).map(([key, label]) => (

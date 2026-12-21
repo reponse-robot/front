@@ -58,7 +58,7 @@ export function PlanUpgradeGate({
         </Badge>
         <h1 className="mt-3 text-lg font-semibold">{label} não está incluído no seu plano</h1>
         <p className="mt-2 text-sm text-ink-500">
-          Esse recurso faz parte de um plano superior do Comentou. Faça upgrade para liberar {label.toLowerCase()} e
+          Esse recurso faz parte de um plano superior do DMGo. Faça upgrade para liberar {label.toLowerCase()} e
           continuar de onde parou.
         </p>
         <div className="mt-5 flex flex-col items-center justify-center gap-2 sm:flex-row">

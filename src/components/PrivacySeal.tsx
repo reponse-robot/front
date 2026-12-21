@@ -20,7 +20,7 @@ export function PrivacySeal({
             <ShieldCheck size={18} />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-ink-900">Privacidade Comentou</p>
+            <p className="text-sm font-semibold text-ink-900">Privacidade DMGo</p>
             <p className="mt-1 text-xs leading-relaxed text-ink-600">
               Os tokens das contas sociais ficam criptografados (AES-256-GCM), nunca saem na API e os IPs dos
               cliques viram apenas hash. Conexão somente pelas APIs oficiais da Meta.

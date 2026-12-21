@@ -245,7 +245,7 @@ export function Export() {
           ))}
         </ul>
         <p className="mt-4 text-[11px] leading-relaxed text-ink-500">
-          A exportação é uma cópia dos dados que já estão na sua conta. O Comentou não envia esses arquivos por
+          A exportação é uma cópia dos dados que já estão na sua conta. O DMGo não envia esses arquivos por
           e-mail nem compartilha com terceiros. Tokens de acesso das contas conectadas nunca são incluídos. Quando o
           recurso não está no seu plano (disponível no Pro e na Agência), os botões ficam desabilitados e a API também
           recusa a geração.

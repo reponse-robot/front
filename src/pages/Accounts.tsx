@@ -856,7 +856,7 @@ export function Accounts() {
           if (!completeOAuth.isPending) handleOAuthClose()
         }}
         title="Conectar contas com a Meta"
-        description="Escolha as contas autorizadas que deseja conectar ao Comentou. Os tokens são guardados criptografados e nunca são exibidos."
+        description="Escolha as contas autorizadas que deseja conectar ao DMGo. Os tokens são guardados criptografados e nunca são exibidos."
         width="max-w-xl"
         footer={
           <>
@@ -939,7 +939,7 @@ export function Accounts() {
                         <input
                           id={checkboxId}
                           type="checkbox"
-                          className="mt-1 h-4 w-4 shrink-0 accent-[#d91a70]"
+                          className="mt-1 h-4 w-4 shrink-0 accent-[#0d9488]"
                           checked={checked}
                           disabled={unavailable || limitBlocked}
                           onChange={(event) => toggleCandidate(candidate, event.target.checked)}

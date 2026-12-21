@@ -83,7 +83,7 @@ export function Store() {
 
   function orderMailto(product: Product): string {
     const subject = `Pedido: ${product.title}`
-    const body = `Olá! Acabei de pedir "${product.title}" (${formatCurrency(product.price)}) na loja do Comentou. Vou enviar o comprovante de pagamento.`
+    const body = `Olá! Acabei de pedir "${product.title}" (${formatCurrency(product.price)}) na loja do DMGo. Vou enviar o comprovante de pagamento.`
     return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
   }
 
@@ -91,7 +91,7 @@ export function Store() {
     <div className="space-y-6">
       <PageHeader
         title="Loja de serviços"
-        description="Cursos, orientações, acompanhamentos e consultorias para acelerar seus resultados com o Comentou."
+        description="Cursos, orientações, acompanhamentos e consultorias para acelerar seus resultados com o DMGo."
       />
 
       <div className="flex flex-wrap items-center gap-2">
@@ -128,7 +128,7 @@ export function Store() {
           <EmptyState
             icon={<ShoppingBag size={22} />}
             title="Nenhum serviço disponível no momento"
-            description="Assinaturas e serviços são combinados diretamente com o suporte. Fale com a gente ou veja os planos do Comentou."
+            description="Assinaturas e serviços são combinados diretamente com o suporte. Fale com a gente ou veja os planos do DMGo."
             action={
               <Link to="/planos">
                 <Button size="sm">
@@ -217,7 +217,7 @@ export function Store() {
         />
       ) : activePlans.length > 0 ? (
         <div>
-          <h2 className="text-sm font-semibold">Planos do Comentou</h2>
+          <h2 className="text-sm font-semibold">Planos do DMGo</h2>
           <p className="mt-1 text-xs text-ink-500">
             Assinatura mensal com cota de execuções, contas conectadas e recursos conforme o plano.
           </p>

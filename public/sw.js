@@ -1,7 +1,7 @@
-/* Comentou PWA — cache apenas do app shell e arquivos estáticos.
+/* DMGo PWA — cache apenas do app shell e arquivos estáticos.
  * Nenhuma resposta da API é armazenada em cache: dados da conta e tokens
  * nunca ficam persistidos pelo service worker. */
-const CACHE = 'comentou-shell-v1'
+const CACHE = 'dmgo-shell-v1'
 const SHELL = ['/', '/site.webmanifest', '/favicon.svg', '/icon-192.png', '/icon-512.png']
 
 self.addEventListener('install', (event) => {

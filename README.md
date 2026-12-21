@@ -1,6 +1,6 @@
-# Comentou — Front
+# DMGo — Front
 
-> **Comentou, chegou na DM.** Painel do Comentou: automações de comentário → DM para Instagram
+> **Comentou, chegou na DM.** Painel do DMGo: automações de comentário → DM para Instagram
 > e Facebook, contas conectadas, links curtos com rastreamento, loja de serviços, planos,
 > exportação e administração.
 
@@ -38,7 +38,7 @@ suporte com o plano desejado.
 ## Funcionalidades
 
 - **Landing de vendas** (`/assinar`): página pública mobile-first com ilustrações próprias
-  (`public/vendas/hero-comentou.webp` e `fluxo-comentou.webp`), dor, como funciona, recursos,
+  (`public/vendas/hero-dmgo.webp` e `fluxo-dmgo.webp`), dor, como funciona, recursos,
   simulador de volume, 3 planos dinâmicos (`GET /catalog/plans`), FAQ e CTA fixo no rodapé no
   mobile. Visitante em `/` é levado para `/assinar`; usuário logado vê o painel.
 - **Painel** (`/`): resumo, cota mensal de **execuções** (1 execução = 1 comentário processado),
@@ -65,8 +65,12 @@ suporte com o plano desejado.
   consultorias), pedidos e cards dos 3 planos pagos.
 - **Meu plano** (`/planos`): paywall/plano atual, cota de execuções, comparação de recursos,
   cards dos 3 planos (Criador, Pro e Agência) com checkout Cakto e histórico.
+- **Disparos em lote** (`/disparos`, recurso `broadcasts`): campanhas para os contatos que já
+  interagiram com a conta, com fila FIFO em MongoDB, lotes de 100 contatos a cada 15 minutos,
+  pausa/retomada/cancelamento, confirmação de ritmo/cota e pausa automática em cota esgotada,
+  token inválido ou muitas falhas. Disponível nos planos Pro e Agência.
 - **Exportar dados** (`/exportar`, recurso `exportData`): PDF, CSV e XLSX gerados no navegador
-  (planos Pro e Agência; admin só exporta se o plano dele tiver `exportData`).
+  (planos Pro e Agência; admin tem acesso total e sempre exporta).
 - **Configurações** (`/configuracoes`): perfil, senha, resumo semanal por e-mail, privacidade
   (LGPD) e exclusão de conta.
 - **Gestão** (`/gestao`, admin): serviços, pedidos, usuários (senha manual ou gerada
@@ -86,6 +90,7 @@ suporte com o plano desejado.
 | `/automacoes`, `/atividade` | recurso `automations` |
 | `/contas` | recurso `socialAccounts` |
 | `/links` | recurso `shortLinks` |
+| `/disparos` | recurso `broadcasts` |
 | `/loja` | recurso `store` |
 | `/exportar` | recurso `exportData` |
 | `/gestao` | admin |
@@ -94,9 +99,12 @@ Detalhes em [`docs/ROTAS_E_NAVEGACAO.md`](docs/ROTAS_E_NAVEGACAO.md).
 
 ## Identidade visual
 
-Marca **Comentou** com gradiente rosa (`#d91a70`) → violeta (`#7c3aed`) → laranja (`#f97316`),
-tema claro/escuro e tokens em `tailwind.config.ts` / `src/styles/globals.css`. Ícones PWA, favicon
-e imagem Open Graph em `public/`. Detalhes em [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md).
+Marca **DMGo** com gradiente **teal (`#0d9488`) → azul (`#2563eb`) → âmbar (`#f59e0b`)** sobre
+neutros navy, tema claro/escuro e tokens em `tailwind.config.ts` / `src/styles/globals.css`.
+O novo mascote robô entregador (cabeça cúbica, boné âmbar, emblema de avião de papel) está em
+`public/mascote-dmgo.webp` e nas ilustrações `public/vendas/hero-dmgo.webp` e `fluxo-dmgo.webp`;
+ícones PWA, favicon, ícone do app Meta e Open Graph em `public/`. Detalhes em
+[`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md).
 
 ## Documentação
 

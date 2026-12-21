@@ -101,7 +101,7 @@ export function ActivityPage() {
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = `comentou-atividade-${new Date().toISOString().slice(0, 10)}.csv`
+    anchor.download = `dmgo-atividade-${new Date().toISOString().slice(0, 10)}.csv`
     document.body.appendChild(anchor)
     anchor.click()
     anchor.remove()

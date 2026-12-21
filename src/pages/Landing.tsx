@@ -38,14 +38,14 @@ const FALLBACK_PLANS: Plan[] = [
     code: 'criador',
     name: 'Criador',
     tagline: 'Para começar a responder todo comentário no automático.',
-    priceMonthly: 39.9,
-    monthlyQuota: 5_000,
+    priceMonthly: 29.9,
+    monthlyQuota: 3_000,
     maxSocialAccounts: 1,
     highlight: false,
     active: true,
     position: 0,
     features: [
-      '5.000 execuções por mês',
+      '3.000 execuções por mês',
       '1 conta Instagram ou Facebook conectada',
       'Automações ilimitadas de comentário → resposta pública + DM',
       'Post específico por link ou seletor de posts recentes',
@@ -59,6 +59,7 @@ const FALLBACK_PLANS: Plan[] = [
       analytics: false,
       tiktokBeta: false,
       store: true,
+      broadcasts: false,
       exportData: false,
     },
   },
@@ -67,27 +68,28 @@ const FALLBACK_PLANS: Plan[] = [
     code: 'pro',
     name: 'Pro',
     tagline: 'Para criadores e negócios que já vivem de Instagram.',
-    priceMonthly: 89.9,
-    monthlyQuota: 25_000,
+    priceMonthly: 69.9,
+    monthlyQuota: 15_000,
     maxSocialAccounts: 3,
     highlight: true,
     active: true,
     position: 1,
     features: [
       'Tudo do Criador',
-      '25.000 execuções por mês',
+      '15.000 execuções por mês',
       'Até 3 contas sociais conectadas',
       'Relatórios avançados e exportação completa',
-      'TikTok em beta (quando liberado)',
-      'Suporte prioritário',
+      'Disparos em lote em ritmo seguro (100 contatos a cada 15 min)',
+      'Ideal para criadores em crescimento',
     ],
     resources: {
       automations: true,
       socialAccounts: true,
       shortLinks: true,
       analytics: true,
-      tiktokBeta: true,
+      tiktokBeta: false,
       store: true,
+      broadcasts: true,
       exportData: true,
     },
   },
@@ -96,7 +98,7 @@ const FALLBACK_PLANS: Plan[] = [
     code: 'agencia',
     name: 'Agência',
     tagline: 'Para quem gerencia várias contas e lançamentos.',
-    priceMonthly: 179.9,
+    priceMonthly: 149.9,
     monthlyQuota: 100_000,
     maxSocialAccounts: 5,
     highlight: false,
@@ -107,16 +109,17 @@ const FALLBACK_PLANS: Plan[] = [
       '100.000 execuções por mês',
       'Até 5 contas de clientes em um só painel',
       'Relatórios avançados e exportação completa',
-      'Suporte prioritário dedicado',
-      'Acesso antecipado a novos recursos',
+      'Disparos em lote em ritmo seguro (100 contatos a cada 15 min)',
+      'Ideal para agências e gestão de múltiplas contas',
     ],
     resources: {
       automations: true,
       socialAccounts: true,
       shortLinks: true,
       analytics: true,
-      tiktokBeta: true,
+      tiktokBeta: false,
       store: true,
+      broadcasts: true,
       exportData: true,
     },
   },
@@ -186,6 +189,11 @@ const FEATURES = [
     text: 'Crie links curtos e veja quantas pessoas clicaram em cada um. Ideal para medir o que converte.',
   },
   {
+    icon: Send,
+    title: 'Disparos em lote com ritmo seguro',
+    text: 'Pro e Agência: envie uma mensagem para os contatos que já interagiram com sua conta em lotes de 100 a cada 15 minutos, com fila FIFO e pausa automática se a cota acabar.',
+  },
+  {
     icon: Clock,
     title: 'Cooldown por pessoa',
     text: 'Evite mandar a mesma DM várias vezes para quem comenta repetido dentro de uma janela de tempo.',
@@ -220,7 +228,7 @@ const INCLUDED_ALL_PLANS = [
 const FAQ = [
   {
     q: 'O que conta como uma execução?',
-    a: 'Cada comentário processado pelo Comentou conta como 1 execução, seja para enviar só a resposta pública, só a DM ou os dois. O limite do seu plano é a quantidade de comentários respondidos por mês.',
+    a: 'Cada comentário processado pelo DMGo conta como 1 execução, seja para enviar só a resposta pública, só a DM ou os dois. O limite do seu plano é a quantidade de comentários respondidos por mês.',
   },
   {
     q: 'O que acontece se eu passar do limite mensal?',
@@ -232,7 +240,7 @@ const FAQ = [
   },
   {
     q: 'Preciso ter muitos seguidores para começar?',
-    a: 'Não. O Comentou funciona em qualquer fase da conta. Ele costuma dar mais resultado quando você já publica posts ou Reels com uma chamada do tipo “comente QUERO para receber o link”.',
+    a: 'Não. O DMGo funciona em qualquer fase da conta. Ele costuma dar mais resultado quando você já publica posts ou Reels com uma chamada do tipo “comente QUERO para receber o link”.',
   },
   {
     q: 'É seguro para minha conta do Instagram?',
@@ -245,6 +253,10 @@ const FAQ = [
   {
     q: 'Posso conectar mais de uma conta?',
     a: 'Sim. O plano Criador inclui 1 conta, o Pro até 3 contas e a Agência até 5 contas no mesmo painel — ideal para quem gerencia clientes ou vários perfis.',
+  },
+  {
+    q: 'Dá para disparar uma mensagem para todos os seguidores?',
+    a: 'A API oficial da Meta não entrega a lista completa de seguidores nem permite enviar DM para quem nunca interagiu. O disparo em lote (planos Pro e Agência) envia para os contatos elegíveis que já interagiram com a sua conta — comentaram e receberam resposta/DM. Os envios saem em lotes de até 100 contatos a cada 15 minutos, cada DM consome 1 execução da cota e você pode pausar ou cancelar. Use apenas para quem espera receber.',
   },
   {
     q: 'Como funcionam meus dados e a privacidade?',
@@ -296,7 +308,7 @@ export function Landing() {
 
   useEffect(() => {
     const previousTitle = document.title
-    document.title = 'Comentou — Comentou, chegou na DM. | Automação de comentários para Instagram e Facebook'
+    document.title = 'DMGo — Comentou, chegou na DM. | Automação de comentários para Instagram e Facebook'
     const description = document.querySelector('meta[name="description"]')
     const previousDescription = description?.getAttribute('content') ?? null
     description?.setAttribute(
@@ -325,7 +337,7 @@ export function Landing() {
       {/* Cabeçalho fixo */}
       <header className="sticky top-0 z-40 border-b border-ink-300/60 bg-canvas/85 backdrop-blur supports-[backdrop-filter]:bg-canvas/75">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <Link to="/assinar" aria-label="Comentou — página inicial" className="shrink-0">
+          <Link to="/assinar" aria-label="DMGo — página inicial" className="shrink-0">
             <Logo />
           </Link>
 
@@ -377,7 +389,7 @@ export function Landing() {
       <section className="relative overflow-hidden">
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(65%_60%_at_88%_0%,rgba(217,26,112,0.16),transparent_70%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(65%_60%_at_88%_0%,rgba(13,148,136,0.16),transparent_70%)]"
         />
         <div
           aria-hidden
@@ -395,7 +407,7 @@ export function Landing() {
             </h1>
 
             <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-ink-600 sm:text-lg lg:mx-0">
-              O Comentou escuta os comentários dos seus posts e Reels, responde em público e envia a DM certa em
+              O DMGo escuta os comentários dos seus posts e Reels, responde em público e envia a DM certa em
               segundos. Funciona 24h com as APIs oficiais da Meta — sem pedir a senha do seu Instagram.
             </p>
 
@@ -429,26 +441,26 @@ export function Landing() {
 
           {/* Ilustração principal */}
           <div className="relative mx-auto w-full max-w-[420px] lg:max-w-none">
-            <div className="relative overflow-hidden rounded-[28px] border border-white/10 bg-[#1a0b2e] shadow-float">
+            <div className="relative overflow-hidden rounded-[28px] border border-white/10 bg-[#071a2b] shadow-float">
               <img
-                src="/vendas/hero-comentou.webp"
-                alt="Robô do Comentou segurando um celular com respostas e DMs automáticas"
+                src="/vendas/hero-dmgo.webp"
+                alt="Robô do DMGo segurando um celular com respostas e DMs automáticas"
                 className="aspect-[4/5] w-full object-cover"
                 width={1280}
                 height={1600}
                 fetchPriority="high"
                 draggable={false}
               />
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#1a0b2e]/70 to-transparent" />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#071a2b]/70 to-transparent" />
             </div>
 
-            <div className="absolute -left-2 top-5 hidden items-center gap-2 rounded-xl border border-white/15 bg-[#211036]/90 px-3 py-2 text-xs font-medium text-white shadow-lg backdrop-blur sm:flex">
+            <div className="absolute -left-2 top-5 hidden items-center gap-2 rounded-xl border border-white/15 bg-[#0e2a3d]/90 px-3 py-2 text-xs font-medium text-white shadow-lg backdrop-blur sm:flex">
               <span className="grid h-7 w-7 place-items-center rounded-full bg-brand-500/25 text-brand-300">
                 <Heart size={14} />
               </span>
               Resposta pública enviada
             </div>
-            <div className="absolute -right-2 bottom-6 hidden items-center gap-2 rounded-xl border border-white/15 bg-[#211036]/90 px-3 py-2 text-xs font-medium text-white shadow-lg backdrop-blur sm:flex">
+            <div className="absolute -right-2 bottom-6 hidden items-center gap-2 rounded-xl border border-white/15 bg-[#0e2a3d]/90 px-3 py-2 text-xs font-medium text-white shadow-lg backdrop-blur sm:flex">
               <span className="grid h-7 w-7 place-items-center rounded-full bg-orange-400/25 text-orange-300">
                 <Send size={14} />
               </span>
@@ -459,7 +471,7 @@ export function Landing() {
       </section>
 
       {/* Problema */}
-      <section id="problema" className="scroll-mt-20 bg-[#1a0b2e] py-14 text-brand-50 sm:py-20">
+      <section id="problema" className="scroll-mt-20 bg-[#071a2b] py-14 text-brand-50 sm:py-20">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-300">O problema</p>
           <h2 className="mt-3 max-w-2xl font-display text-3xl font-semibold leading-tight text-white sm:text-4xl">
@@ -479,7 +491,7 @@ export function Landing() {
           </div>
 
           <p className="mt-8 max-w-3xl text-base leading-relaxed text-brand-100 sm:text-lg">
-            O Comentou entra exatamente nesse intervalo: quem comentou recebe uma resposta pública na hora e a DM
+            O DMGo entra exatamente nesse intervalo: quem comentou recebe uma resposta pública na hora e a DM
             com o conteúdo que pediu — com a sua voz, o seu link e o seu ritmo.
           </p>
         </div>
@@ -509,10 +521,10 @@ export function Landing() {
           </div>
 
           <div className="mt-8 grid items-center gap-6 rounded-3xl border border-ink-300/60 bg-surface p-4 sm:p-6 lg:mt-10 lg:grid-cols-[1.15fr_0.85fr] lg:gap-8 lg:p-8">
-            <div className="overflow-hidden rounded-2xl bg-[#1a0b2e]">
+            <div className="overflow-hidden rounded-2xl bg-[#071a2b]">
               <img
-                src="/vendas/fluxo-comentou.webp"
-                alt="Fluxo do Comentou: comentário com coração, robô respondendo e celular com DM e link"
+                src="/vendas/fluxo-dmgo.webp"
+                alt="Fluxo do DMGo: comentário com coração, robô respondendo e celular com DM e link"
                 className="aspect-[16/9] w-full object-cover"
                 width={1600}
                 height={900}
@@ -525,7 +537,7 @@ export function Landing() {
                 Comentou → resposta pública → DM com link.
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-ink-600">
-                A fila do Comentou processa cada comentário em ordem e com idempotência: o mesmo evento não gera
+                A fila do DMGo processa cada comentário em ordem e com idempotência: o mesmo evento não gera
                 resposta duplicada, e falhas temporárias da Meta têm retentativa automática.
               </p>
               <ul className="mt-4 space-y-2.5">
@@ -672,7 +684,7 @@ export function Landing() {
               </div>
             </div>
 
-            <div className="relative flex flex-col justify-between overflow-hidden bg-[#1a0b2e] p-5 text-white sm:p-7">
+            <div className="relative flex flex-col justify-between overflow-hidden bg-[#071a2b] p-5 text-white sm:p-7">
               <div
                 aria-hidden
                 className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-brand-500/30 blur-3xl"
@@ -719,14 +731,14 @@ export function Landing() {
                 {recommendedPlan ? (
                   <a
                     href="#planos"
-                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#1a0b2e] transition-colors hover:bg-brand-50"
+                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#071a2b] transition-colors hover:bg-brand-50"
                   >
                     Ver o plano {recommendedPlan.name} <ArrowRight size={16} />
                   </a>
                 ) : (
                   <a
                     href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Quero automatizar mais de 100.000 comentários por mês')}`}
-                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#1a0b2e] transition-colors hover:bg-brand-50"
+                    className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#071a2b] transition-colors hover:bg-brand-50"
                   >
                     Falar com o suporte <ArrowRight size={16} />
                   </a>
@@ -908,7 +920,7 @@ export function Landing() {
       </section>
 
       {/* Fechamento */}
-      <section className="relative overflow-hidden bg-[#1a0b2e] py-14 text-brand-50 sm:py-20">
+      <section className="relative overflow-hidden bg-[#071a2b] py-14 text-brand-50 sm:py-20">
         <div
           aria-hidden
           className="pointer-events-none absolute left-1/2 top-0 h-72 w-[40rem] -translate-x-1/2 rounded-full bg-brand-500/25 blur-3xl"
@@ -921,13 +933,13 @@ export function Landing() {
             Seu próximo comentário pode virar uma conversa no direct.
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-brand-100/85 sm:text-base">
-            Escolha seu plano, conecte sua conta e deixe o Comentou responder por você — inclusive enquanto você grava
+            Escolha seu plano, conecte sua conta e deixe o DMGo responder por você — inclusive enquanto você grava
             o próximo Reel.
           </p>
           <div className="mt-7 grid gap-3 sm:flex sm:flex-wrap sm:justify-center">
             <a
               href="#planos"
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-base font-semibold text-[#1a0b2e] transition-colors hover:bg-brand-50 sm:w-auto"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-base font-semibold text-[#071a2b] transition-colors hover:bg-brand-50 sm:w-auto"
             >
               Escolher meu plano <ArrowRight size={18} />
             </a>
@@ -970,14 +982,14 @@ export function Landing() {
             </a>
           </nav>
           <div className="flex items-center gap-2 text-[11px] text-ink-400">
-            <FileText size={13} /> © {new Date().getFullYear()} Comentou
+            <FileText size={13} /> © {new Date().getFullYear()} DMGo
           </div>
         </div>
       </footer>
 
       {/* CTA fixo no mobile (as vendas saem daqui) */}
       <div
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-ink-300/60 bg-surface/95 px-4 pt-3 shadow-[0_-8px_30px_-12px_rgba(26,11,46,0.25)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-ink-300/60 bg-surface/95 px-4 pt-3 shadow-[0_-8px_30px_-12px_rgba(7,26,43,0.25)] backdrop-blur md:hidden"
         style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
       >
         <div className="mx-auto flex max-w-xl items-center gap-3">

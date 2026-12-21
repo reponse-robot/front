@@ -19,13 +19,14 @@ diretamente.
 | `/automacoes` | `Automations` | `RequirePlanResource('automations')` | CRUD de automações; `?nova=1` abre o modal; modelos prontos, prévia da conversa e duplicar |
 | `/contas` | `Accounts` | `RequirePlanResource('socialAccounts')` | contas conectadas, OAuth oficial da Meta (`?oauth=<sessionId>`, `?oauth=error`, `?oauth=empty`), health check, TikTok beta (Pro/Agência) |
 | `/links` | `Links` | `RequirePlanResource('shortLinks')` | links curtos, estatísticas e cliques |
+| `/disparos` | `Broadcasts` | `RequirePlanResource('broadcasts')` | disparos em lote (Pro/Agência): audiência elegível, campanhas em lotes de 100 a cada 15 min, pausa/retomada/cancelamento |
 | `/atividade` | `Activity` | `RequirePlanResource('automations')` | histórico com filtros/paginação; exportação CSV da página exige `exportData` (Pro/Agência) |
 | `/loja` | `Store` | `RequirePlanResource('store')` | serviços da loja, pedidos e cards dos 3 planos (CTA checkout/suporte) |
 | `/planos` | `Plans` | `RequireAuth` | paywall/plano atual, cota de execuções, comparação de recursos, cards dos 3 planos com CTA de checkout (`VITE_CHECKOUT_*`; fallback e-mail), compras |
 | `/exportar` | `Export` | `RequirePlanResource('exportData')` | exportação PDF/CSV/XLSX (Pro/Agência) |
 | `/configuracoes` | `Settings` | `RequireAuth` | abas Perfil, Segurança, Notificações, Privacidade, Conta (`?tab=`) — acessível mesmo sem plano (LGPD/gestão da conta) |
 | `/gestao` | `Admin` | `RequireAuth` + `RequireAdmin` | abas Serviços, Pedidos, Usuários, Planos, Fila e webhooks (fila FIFO + Cakto) |
-| `*` | `NotFound` | público | página 404 do Comentou |
+| `*` | `NotFound` | público | página 404 do DMGo |
 
 `RequireAuth` redireciona para `/login` quando não há token — exceto em `/`, que redireciona
 visitantes para `/assinar` (página de vendas). `RequireAdmin` redireciona para `/` quando
@@ -59,7 +60,7 @@ visitantes para `/assinar` (página de vendas). `RequireAdmin` redireciona para 
   mostra a variante normal de upgrade. A API revalida em toda chamada.
 - `SessionBootstrap` roda ao montar o app: quando há token, chama `api.users.me()` e atualiza os
   dados do usuário; em `401`/`403` limpa o cache e faz logout (conta bloqueada/expirada/sem
-  verificação). Também escuta o evento `comentou:unauthorized`: qualquer chamada da API que
+  verificação). Também escuta o evento `dmgo:unauthorized`: qualquer chamada da API que
   responda `401` com token (exceto `/auth/login`) limpa o cache do React Query, faz logout e
   redireciona para `/login`.
 - Login e confirmação de e-mail chamam `queryClient.clear()` antes de `setSession`; logout e
@@ -77,8 +78,8 @@ Sidebar com grupos (desktop fixa; mobile em drawer):
 
 | Grupo | Itens | Ícone de bloqueio |
 | --- | --- | --- |
-| **Automação** | Painel (`/`), Automações (`/automacoes`), Contas conectadas (`/contas`), Links curtos (`/links`), Atividade (`/atividade`) | `Lock` quando o recurso está `false` em `usePlanAccess` |
-| **Comentou** | Meu plano (`/planos`), Loja de serviços (`/loja`), Exportar dados (`/exportar`) | mesmos recursos `store`/`exportData` |
+| **Automação** | Painel (`/`), Automações (`/automacoes`), Contas conectadas (`/contas`), Links curtos (`/links`), Disparos em lote (`/disparos`), Atividade (`/atividade`) | `Lock` quando o recurso está `false` em `usePlanAccess` |
+| **DMGo** | Meu plano (`/planos`), Loja de serviços (`/loja`), Exportar dados (`/exportar`) | mesmos recursos `store`/`exportData` |
 | **Administração** | Gestão (`/gestao`) — só para `user.type === 'admin'` | — |
 
 Outros elementos do shell:
@@ -91,7 +92,7 @@ Outros elementos do shell:
   100% avisa que novas respostas estão pausadas até o próximo ciclo.
 - **Botão “Nova automação”**: com plano ativo leva a `/automacoes?nova=1`; sem plano vira
   **“Escolher plano”** e leva a `/planos`.
-- **Tema**: `useTheme()` alterna claro/escuro (chave `comentou.theme`).
+- **Tema**: `useTheme()` alterna claro/escuro (chave `dmgo.theme`).
 - **Menu do usuário**: nome, e-mail, link para Configurações, Privacidade e Sair.
 - **Rodapé**: slogan “Comentou, chegou na DM.” e selo de privacidade compacto.
 - **Topbar**: título da página atual (derivado da rota) e ações rápidas.
@@ -139,6 +140,24 @@ Outros elementos do shell:
 - **Duplicar automação:** botão `Copy` no card chama `POST /automations/:id/duplicate`; a API cria
   cópia pausada com sufixo ` (cópia)` e o front abre o modal de edição da cópia para revisar/ativar.
 - `?nova=1` abre o modal automaticamente (link da sidebar).
+
+### Broadcasts (`/disparos`)
+
+- Recurso `broadcasts` (Pro/Agência; Criador vê `PlanUpgradeGate`). Página lista campanhas do
+  usuário (`GET /broadcasts`, polling de 15s enquanto houver campanha `SENDING`).
+- Aviso fixo no topo: público elegível são contatos que já interagiram com a conta (a Meta não
+  lista todos os seguidores), envio em **lotes de 100 a cada 15 minutos**, fila FIFO em MongoDB,
+  cada DM consome 1 execução da cota e uso responsável.
+- Modal **Nova campanha/Editar rascunho**: conta conectada, nome, mensagem (spintax, até 1000
+  caracteres, prévia em balão de DM) e contagem de audiência (`GET /broadcasts/audience`).
+  Rascunho pode ser iniciado, editado, cancelado ou excluído.
+- **Iniciar/Retomar** abre confirmação com checkbox obrigatório: explica lotes de 100/15 min,
+  primeira leva imediata, consumo de cota e boas práticas da Meta. `POST /broadcasts/:id/start`.
+- Cards mostram status (Rascunho/Em andamento/Pausada/Concluída/Cancelada), progresso
+  (enviados/pendentes/falhas/ignorados), próximo lote e erro amigável (`quota-exhausted`,
+  `token-error`, `too-many-failures`, `plan-required`, etc.). Ações: Pausar (`POST .../pause`),
+  Retomar, Cancelar (`POST .../cancel`, exige pausa se estiver em andamento), Excluir rascunho/
+  cancelada (`DELETE`).
 
 ### Accounts (`/contas`)
 
@@ -235,8 +254,8 @@ Outros elementos do shell:
 - Página pública de vendas (mobile-first) adaptada da referência do `GERENCIADOR FINANCEIRO`:
   header sticky com `Logo`, nav por âncoras, `Entrar`/`Ir para o painel` e `Ver planos`;
   faixa de CTA fixa no rodapé no mobile (`md:hidden`, respeita `safe-area-inset-bottom`).
-- Seções: hero com ilustração própria (`/vendas/hero-comentou.webp`), problema, como funciona
-  (`/vendas/fluxo-comentou.webp`), recursos, simulador de volume (slider de comentários/mês →
+- Seções: hero com ilustração própria (`/vendas/hero-dmgo.webp`), problema, como funciona
+  (`/vendas/fluxo-dmgo.webp`), recursos, simulador de volume (slider de comentários/mês →
   horas poupadas + plano indicado), planos dinâmicos de `GET /catalog/plans` (fallback local se
   a API falhar), FAQ em `<details>` e fechamento com CTA.
 - CTAs de planos: visitante → `planCtaHref` (checkout Cakto `VITE_CHECKOUT_CRIADOR/PRO/AGENCIA`

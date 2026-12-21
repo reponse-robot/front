@@ -2,8 +2,8 @@ import { useCallback, useState } from 'react'
 
 export type Theme = 'light' | 'dark'
 
-const STORAGE_KEY = 'comentou.theme'
-const LEGACY_KEY = 'kalisto.theme'
+const STORAGE_KEY = 'dmgo.theme'
+const LEGACY_KEYS = ['comentou.theme', 'kalisto.theme']
 
 function systemTheme(): Theme {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'light'
@@ -12,7 +12,16 @@ function systemTheme(): Theme {
 
 function storedTheme(): Theme | null {
   try {
-    const value = window.localStorage.getItem(STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_KEY)
+    let value = window.localStorage.getItem(STORAGE_KEY)
+    if (value === null) {
+      for (const legacyKey of LEGACY_KEYS) {
+        const legacy = window.localStorage.getItem(legacyKey)
+        if (legacy === null) continue
+        value = legacy
+        window.localStorage.setItem(STORAGE_KEY, legacy)
+        break
+      }
+    }
     return value === 'dark' || value === 'light' ? value : null
   } catch {
     return null

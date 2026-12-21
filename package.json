@@ -1,5 +1,5 @@
 {
-  "name": "comentou.front",
+  "name": "dmgo.front",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -36,5 +36,5 @@
     "typescript": "~5.8.3",
     "vite": "^6.3.5"
   },
-  "description": "Comentou — comentou, chegou na DM. Automação de comentários para Instagram e Facebook."
+  "description": "DMGo — comentou, chegou na DM. Automação de comentários para Instagram e Facebook."
 }

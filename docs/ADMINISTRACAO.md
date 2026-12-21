@@ -1,6 +1,6 @@
 # Ambiente administrativo e acesso por plano — Front
 
-Este documento descreve a implementação do front do Comentou para o ambiente administrativo,
+Este documento descreve a implementação do front do DMGo para o ambiente administrativo,
 o controle de recursos por plano, a cota mensal e a gestão de usuários. A visão completa (API,
 banco, webhooks e fila) está em `API/docs/ADMINISTRACAO.md`.
 
@@ -16,13 +16,14 @@ banco, webhooks e fila) está em `API/docs/ADMINISTRACAO.md`.
 | `/automacoes` | recurso `automations` | CRUD de automações (`?nova=1` abre o modal; modelos prontos, prévia e duplicar) |
 | `/contas` | recurso `socialAccounts` | OAuth oficial da Meta (botão principal + modal de seleção via `?oauth=`), conexão manual (avançado), health check, TikTok beta |
 | `/links` | recurso `shortLinks` | links curtos, estatísticas, cliques |
+| `/disparos` | recurso `broadcasts` | disparos em lote para contatos elegíveis (Pro/Agência): campanhas, audiência, confirmação de ritmo/cota, pausar/retomar/cancelar |
 | `/atividade` | recurso `automations` | histórico de interações com filtros, paginação e exportação CSV da página (export exige `exportData`) |
 | `/loja` | recurso `store` | loja de serviços, produtos, pedidos e planos |
 | `/planos` | autenticado | plano atual (ou paywall “Sem plano”), cota de execuções, comparação dos 3 planos e compras |
 | `/exportar` | recurso `exportData` | exportação PDF/CSV/XLSX (Pro/Agência) |
 | `/configuracoes` | autenticado | Perfil, Segurança, Notificações, Privacidade e Conta |
 | `/gestao` | `admin` | Administração com abas |
-| `*` | público | página 404 do Comentou |
+| `*` | público | página 404 do DMGo |
 
 Rotas com recurso são protegidas no front por `RequirePlanResource` e revalidadas pela API.
 `/planos` e `/configuracoes` continuam acessíveis para quem está sem plano (o usuário precisa
@@ -45,17 +46,17 @@ Arquivo: `src/pages/Admin.tsx`.
     `workerRunning`) e botão **Processar lote agora** (`POST /queue/run`); seção **Cakto** com
     URL/configuração do webhook, mapeamento produto/oferta → plano pago e eventos (detalhes
     abaixo).
-- Aviso no topo: admin tem todos os recursos, **exceto exportação**, que depende de o plano do
-  admin ter “Exportação de dados”.
+- Aviso no topo: admin tem todos os recursos, **incluindo exportação**, e não paga plano; contas
+  **Gift (cortesia)** são concedidas individualmente na aba Usuários.
 
 ### Planos
 
 Formulário: nome, código (travado ao editar), descrição, preço mensal (> 0), **cota mensal de
 execuções** (>= 1), **máximo de contas sociais**, posição, benefícios e switches para cada recurso
-(`GET /plan/resources`). A API/UI permitem **até 3 planos comerciais ativos**; “Novo plano” fica
-desabilitado no limite (`PLAN_LIMIT_REACHED`). A linha mostra:
+(`GET /plan/resources`, incluindo `broadcasts` nos planos Pro/Agência). A API/UI permitem **até 3
+planos comerciais ativos**; “Novo plano” fica desabilitado no limite (`PLAN_LIMIT_REACHED`). A linha mostra:
 
-- `N/7 recursos`, selo “Exporta”/“Sem exportação”;
+- `N/8 recursos`, selo “Exporta”/“Sem exportação”;
 - cota (`X execuções/mês`) e limite de contas (`N conta(s)`);
 - status ativo e botões de energia/excluir/editar.
 
@@ -72,21 +73,24 @@ Regras de UI:
 
 - “Novo usuário”: nome, e-mail, senha inicial (opcional; vazia = API gera senha forte),
   botão **Gerar senha forte** (Web Crypto), **tipo** (`Usuário comum`/`Administrador`), plano
-  (Criador/Pro/Agência cadastrados, inativos + opção **Sem plano (sem acesso)**), status e opção
-  **Enviar credenciais por e-mail** (marcada por padrão). Contas criadas pelo painel já nascem
-  verificadas e ativas. Se o e-mail não for entregue, o painel mostra a senha gerada para o
-  admin repassar por canal seguro.
-- Editar: nome, e-mail, senha opcional (vazia mantém a atual), tipo, plano, status e opção de
-  enviar credenciais por e-mail (com senha vazia + envio marcado, a API gera uma nova senha
-  forte e envia).
-- Seletor rápido de plano na linha.
+  (Criador/Pro/Agência cadastrados, inativos + opção **Sem plano (sem acesso)**), switch
+  **Plano Gift (cortesia)** (marcado por padrão ao criar usuário com plano pago; concessão via
+  `manualAccess`), status e opção **Enviar credenciais por e-mail** (marcada por padrão). Contas
+  criadas pelo painel já nascem verificadas e ativas. Se o e-mail não for entregue, o painel
+  mostra a senha gerada para o admin repassar por canal seguro.
+- Editar: nome, e-mail, senha opcional (vazia mantém a atual), tipo, plano, **Gift (cortesia)**,
+  status e opção de enviar credenciais por e-mail (com senha vazia + envio marcado, a API gera
+  uma nova senha forte e envia). A lista mostra selo **Gift** para `manualAccess=true`
+  (não-admin); o seletor rápido de plano preserva o Gift atual e converte em Gift ao atribuir
+  plano pago a quem estava sem plano; `gift: false` no formulário volta a exigir assinatura.
+- Admin não precisa de Gift: já tem acesso total, inclusive exportação, e não consome cota.
 - Ícone de chave: abre **“Alterar senha do usuário”** com botão **Gerar senha forte**, senha
   manual ou envio por e-mail; com o campo vazio e o envio marcado, a API gera a senha forte
   automaticamente. Toda troca de senha apaga o token de recuperação pendente.
 - Botão ativar/desativar/bloquear; o próprio admin não pode se bloquear nem remover o próprio
   tipo admin.
-- Admin não paga plano e tem todos os recursos liberados (backend faz o bypass, exceto
-  exportação).
+- Admin não paga plano e tem todos os recursos liberados (incluindo exportação; backend faz o
+  bypass e o worker não consome cota para admin).
 - Conta bloqueada não loga e o token antigo recebe 403; o `SessionBootstrap` desloga ao receber
   401/403.
 - O cadastro público (`/cadastro`) cria sempre **usuário comum no sentinela `free` (sem plano /
@@ -181,10 +185,10 @@ antes de decidir analytics/upsell.
 - `src/pages/Export.tsx`: botões PDF, CSV e XLSX, aviso de upgrade e lista do que entra.
 - `src/lib/exportBundle.ts`: `exportBundleToCsv`, `exportBundleToPdf` e `exportBundleToXlsx`
   chamam `assertCanExport(canExport)` dentro da geração. Arquivos:
-  `comentou-export-<plan>-<yyyy-mm-dd>.(csv|pdf|xlsx)`.
+  `dmgo-export-<plan>-<yyyy-mm-dd>.(csv|pdf|xlsx)`.
 - Sem plano, Criador e assinatura vencida: botões desabilitados; a API responde 403 (exportação
   é recurso Pro/Agência).
-- Admin só exporta se o plano do admin tiver `exportData` (sem bypass).
+- Admin sempre exporta (`canExport=true`, bypass de `requirePlanResource`), independentemente do plano.
 - O download JSON em Configurações/Privacidade (`GET /users/me/data`) é um direito LGPD e não
   depende do recurso de exportação.
 
@@ -236,7 +240,7 @@ antes de decidir analytics/upsell.
   bloqueados), reativa e troca plano (inclusive para “Sem plano”).
 - Admin redefine a senha pela chave: senha antiga deixa de funcionar, a nova entra; o plano pode
   ser trocado no seletor da linha.
-- Usuário `type=admin` não paga e acessa todos os recursos, salvo exportação sem recurso.
+- Usuário `type=admin` não paga, não consome cota e acessa todos os recursos, incluindo exportação.
 - Assinatura vencida: paywall total (cota 0, contas 0, recursos todos bloqueados); `/planos` e
   `/configuracoes` seguem acessíveis para regularizar.
 - Aba **Fila e webhooks** exibe contadores coerentes com `GET /queue/stats` e processa lote.

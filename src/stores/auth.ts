@@ -2,8 +2,8 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { AuthSession, User } from '@/types'
 
-const STORAGE_KEY = 'comentou.auth'
-const LEGACY_KEYS = ['kalisto.auth', 'orbesaldo.auth']
+const STORAGE_KEY = 'dmgo.auth'
+const LEGACY_KEYS = ['comentou.auth', 'kalisto.auth', 'orbesaldo.auth']
 
 // Migra a sessão salva antes da troca de marca, para ninguém precisar entrar de novo.
 try {

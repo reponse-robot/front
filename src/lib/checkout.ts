@@ -39,7 +39,7 @@ export function planCheckoutMailto(plan: {
   const subject = `Quero assinar o plano ${plan.name}`
   const body = `Olá! Quero assinar o plano ${plan.name}${
     details.length > 0 ? ` (${details.join(' · ')})` : ''
-  } do Comentou. Pode me enviar o link de pagamento?`
+  } do DMGo. Pode me enviar o link de pagamento?`
   return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
 }
 

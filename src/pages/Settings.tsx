@@ -93,7 +93,7 @@ export function Settings() {
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `comentou-meus-dados-${new Date().toISOString().slice(0, 10)}.json`
+      link.download = `dmgo-meus-dados-${new Date().toISOString().slice(0, 10)}.json`
       document.body.appendChild(link)
       link.click()
       link.remove()
@@ -397,7 +397,7 @@ export function Settings() {
               </li>
             </ul>
             <p className="mt-4 text-[11px] leading-relaxed text-ink-500">
-              Enviamos sempre de no-reply@comentou.app.br. Para suporte, fale com contato@comentou.app.br.
+              Enviamos sempre de no-reply@dmgo.com.br. Para suporte, fale com contato@dmgo.com.br.
             </p>
           </Card>
         </div>

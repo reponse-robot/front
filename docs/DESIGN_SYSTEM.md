@@ -1,66 +1,68 @@
-# Design system e identidade visual — Comentou (Front)
+# Design system e identidade visual — DMGo (Front)
 
-Marca: **Comentou** — slogan *“Comentou, chegou na DM.”* A identidade usa um gradiente vivo
-inspirado nas cores do Instagram/Facebook/TikTok: rosa magenta (`brand`), violeta (`accent`) e
-laranja (`orange`), com neutros levemente arroxeados (`ink`/`canvas`/`surface`).
+Marca: **DMGo** — slogan *“Comentou, chegou na DM.”* A identidade usa um gradiente **teal →
+azul → âmbar** (`#0d9488` → `#2563eb` → `#f59e0b`) sobre neutros azul-marinho
+(`ink`/`canvas`/`surface`), substituindo a paleta anterior rosa/violeta/laranja.
 
 ## 1. Tokens de cor (`tailwind.config.ts`)
 
-### Marca (`brand`, rosa/magenta — base Instagram)
+### Marca (`brand`, teal — cor primária)
 
 | Token | Hex | Uso típico |
 | --- | --- | --- |
-| `brand-50` | `#fff0f6` | fundos suaves, badges |
-| `brand-100` | `#ffe0ec` | seleção, ícones em círculo |
-| `brand-200` | `#ffc2d9` | bordas de destaque |
-| `brand-300` | `#ff94bd` | gradientes/hover |
-| `brand-400` | `#fb5c99` | foco no dark |
-| `brand-500` | `#f02d7d` | ações secundárias |
-| **`brand-600`** | **`#d91a70`** | **cor primária** (botões, links, foco, tema PWA) |
-| `brand-700` | `#b3155c` | hover/links em texto |
-| `brand-800` | `#8f144c` | texto sobre fundo claro |
-| `brand-900` | `#761540` | detalhes |
+| `brand-50` | `#ecfdfb` | fundos suaves, badges |
+| `brand-100` | `#cffaf4` | seleção, ícones em círculo |
+| `brand-200` | `#a5f3ea` | bordas de destaque |
+| `brand-300` | `#6ee7dc` | gradientes/hover |
+| `brand-400` | `#2dd4bf` | foco no dark |
+| `brand-500` | `#14b8a6` | ações secundárias |
+| **`brand-600`** | **`#0d9488`** | **cor primária** (botões, links, foco, tema PWA) |
+| `brand-700` | `#0f766e` | hover/links em texto |
+| `brand-800` | `#115e59` | texto sobre fundo claro |
+| `brand-900` | `#134e4a` | detalhes |
 
-### Acento (`accent`, violeta)
+### Acento (`accent`, azul)
 
-`50 #f5f2ff`, `100 #ece6ff`, `200 #d9ceff`, `300 #bea8ff`, `400 #9c7bff`,
-**`500 #7c3aed`**, `600 #6d28d9`, `700 #5b21b6`, `800 #4c1d95`, `900 #3b1578`.
+`50 #eff6ff`, `100 #dbeafe`, `200 #bfdbfe`, `300 #93c5fd`, `400 #60a5fa`,
+**`500 #3b82f6`**, `600 #2563eb`, `700 #1d4ed8`, `800 #1e40af`, `900 #1e3a8a`.
 
 Usado em avisos administrativos, gradiente da marca e estados de destaque.
 
-### Laranja (`orange`)
+### Âmbar (`orange` no Tailwind, tons de âmbar/dourado)
 
-`50 #fff7ed`, `100 #ffedd5`, `200 #fed7aa`, `300 #fdba74`, `400 #fb923c`,
-**`500 #f97316`**, `600 #ea580c`, `700 #c2410c`, `800 #9a3412`, `900 #7c2d12`.
+`50 #fffbeb`, `100 #fef3c7`, `200 #fde68a`, `300 #fcd34d`, `400 #fbbf24`,
+**`500 #f59e0b`**, `600 #d97706`, `700 #b45309`, `800 #92400e`, `900 #78350f`.
 
-Usado como terceira cor do gradiente, ícones de energia/destaque e detalhes do logo.
+Usado como terceira cor do gradiente, ícones de energia/destaque e detalhes do logo e do boné do mascote.
 
 ### Neutros (CSS variables em `src/styles/globals.css`)
 
-- `ink-300` … `ink-900`: texto, bordas e superfícies, com contraste AA no tema claro
-  (`ink-400` = `rgb(112 104 138)`).
-- `canvas`: fundo da página (`#faf7fd` claro / `rgb(14 10 26)` escuro).
-- `surface`: cartões e superfícies (`#ffffff` claro / `rgb(24 18 42)` escuro).
+- `ink-300` … `ink-900`: texto, bordas e superfícies em azul-acinzentado, com contraste AA no tema claro
+  (`ink-400` = `rgb(100 116 139)`).
+- `canvas`: fundo da página (`rgb(247 250 252)` claro / `rgb(7 17 31)` escuro).
+- `surface`: cartões e superfícies (`#ffffff` claro / `rgb(13 29 48)` escuro).
 - Tema escuro via classe `.dark` no `<html>` (`darkMode: 'class'`).
 - Variáveis de gráfico: `--chart-grid`, `--chart-tick`, `--chart-tick-muted`.
 
 ## 2. Gradiente e utilidades
 
 ```css
-.brand-gradient      /* linear-gradient(120deg, #d91a70 0%, #7c3aed 58%, #f97316 100%) */
+.brand-gradient      /* linear-gradient(120deg, #0d9488 0%, #2563eb 58%, #f59e0b 100%) */
 .brand-gradient-text /* mesmo gradiente aplicado como texto */
 ```
 
-- `AuthLayout` usa `.brand-gradient` no painel lateral de marca.
-- `Logo` aplica o gradiente no tile arredondado do símbolo (balão de comentário branco com raio
-  de DM em rosa e ponto laranja). Props: `showWordmark`, `animated`.
+- `AuthLayout` usa `.brand-gradient` no painel lateral de marca e exibe o novo mascote em um card
+  arredondado.
+- `Logo` aplica o gradiente no tile arredondado do símbolo (balão de comentário branco com um
+  avião de papel em teal e ponto âmbar). Wordmark `DMGo.` com “Go” em gradiente e ponto âmbar.
+  Props: `showWordmark`, `animated`.
 - `scrollbar-thin`, `text-balance` para conforto de leitura.
 
 ## 3. Tipografia e formas
 
 - `font-sans`: Inter (texto); `font-display`: Sora (títulos `h1`–`h4`, classe `font-display`).
 - `borderRadius.card = 16px`; cartões usam `Card` com `rounded-card`.
-- Sombras: `shadow-card` (rosa/violeta suave) e `shadow-float` (modais/menus).
+- Sombras: `shadow-card` (teal/azul suave) e `shadow-float` (modais/menus).
 - Animações: `animate-fade-up` (entrada de conteúdo) e `animate-pulse-soft`.
 
 ## 4. Primitivas de UI (`src/components/ui.tsx`)
@@ -84,8 +86,9 @@ Usado como terceira cor do gradiente, ícones de energia/destaque e detalhes do 
 
 Componentes de marca/layout:
 
-- `Logo.tsx`: símbolo + wordmark “Comentou” (variantes de tamanho/tema).
-- `AuthLayout.tsx`: layout de autenticação em duas colunas com painel gradiente e slogan.
+- `Logo.tsx`: símbolo (balão + avião de papel) + wordmark `DMGo.`.
+- `AuthLayout.tsx`: layout de autenticação em duas colunas com painel gradiente, novo mascote
+  (`mascote-dmgo.webp`) e slogan.
 - `PrivacySeal.tsx`: selo de privacidade (`variant="compact" | "full"`), reforçando LGPD, APIs
   oficiais da Meta e tokens criptografados.
 - `PlanGate.tsx`: `PlanUpgradeGate` e `RequirePlanResource`.
@@ -101,8 +104,8 @@ Componentes de marca/layout:
   processado; evitar dizer “DMs” para a cota).
 - Nunca exibir mensagens técnicas de erro (o cliente da API filtra `fetch`, `mongo`,
   `undefined`, stack, etc.).
-- Identidade de e-mail: remetente `Comentou <no-reply@comentou.app.br>`, suporte
-  `contato@comentou.app.br`.
+- Identidade de e-mail: remetente `DMGo <no-reply@dmgo.com.br>`, suporte
+  `contato@dmgo.com.br`.
 
 ## 6. Acessibilidade
 
@@ -115,14 +118,16 @@ Componentes de marca/layout:
 ## 7. Arquivos de marca
 
 ```
-public/favicon.svg          balão com gradiente rosa→violeta, coração e ponto laranja
-public/icon-192.png         ícone PWA 192×192
-public/icon-512.png         ícone PWA 512×512 (maskable)
-public/apple-touch-icon.png ícone 180×180
-public/og-image.png         imagem Open Graph 1200×630 com slogan
-public/login-robot.webp     robô mascote original do Comentou (cutout transparente) usado no painel de marca do AuthLayout
-public/meta-app-icon.png    ícone 1024×1024 do app Meta (robô em close no gradiente da marca, sem texto)
-public/site.webmanifest     nome, tema #d91a70 e descrição
-public/sw.js                service worker (cache do app shell, cache 'comentou-shell-v1')
-index.html                  title, meta description, theme-color, Open Graph/Twitter
+public/favicon.svg          balão com gradiente teal→azul, avião de papel e ponto âmbar
+public/icon-192.png         ícone PWA 192×192 (novo mascote)
+public/icon-512.png         ícone PWA 512×512 (maskable, novo mascote)
+public/apple-touch-icon.png ícone 180×180 (novo mascote)
+public/og-image.png         imagem Open Graph 1200×630 a partir da ilustração do fluxo
+public/mascote-dmgo.webp    novo mascote robô entregador (cabeça cúbica, boné âmbar, corpo branco/teal, emblema de avião de papel) — AuthLayout
+public/vendas/hero-dmgo.webp   ilustração do hero da página de vendas
+public/vendas/fluxo-dmgo.webp  ilustração de fluxo (comentário → robô → DM com link)
+public/meta-app-icon.png    ícone 1024×1024 do app Meta (mascote em close no gradiente navy/teal, sem texto)
+public/site.webmanifest     nome, tema #0d9488 e descrição
+public/sw.js                service worker (cache do app shell, cache 'dmgo-shell-v1')
+index.html                  title, meta description, theme-color #0d9488, canonical/OG https://dmgo.com.br/
 ```

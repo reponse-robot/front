@@ -10,7 +10,7 @@ por um único `request<T>()` que:
 3. faz `fetch` com **`credentials: 'include'`** (necessário para o cookie `HttpOnly` de nonce do
    OAuth da Meta em `POST /social-accounts/oauth/start` cross-origin quando há `VITE_API_URL`;
    a API responde CORS com `credentials: true` e o callback de origem já existente — front e
-   API devem ser same-site, ex.: `comentou.app.br` + `api.comentou.app.br` ou
+   API devem ser same-site, ex.: `dmgo.com.br` + `api.dmgo.com.br` ou
    `localhost:5173`/`localhost:2222` em dev), interpreta o envelope
    `{ success, data }` / `{ success, message, code, … }`;
 4. lança `ApiError` com `status`, `code`, `details` e mensagem amigável.
@@ -19,14 +19,14 @@ por um único `request<T>()` que:
 
 | Variável | Onde | Descrição |
 | --- | --- | --- |
-| `VITE_API_URL` | `.env` / Vercel | URL pública da API (ex.: `https://api.comentou.app.br`). Vazio = mesma origem (proxy dev / rewrite) |
+| `VITE_API_URL` | `.env` / Vercel | URL pública da API (ex.: `https://api.dmgo.com.br`). Vazio = mesma origem (proxy dev / rewrite) |
 
 ## 2. Sessão e armazenamento
 
-- `src/stores/auth.ts` (Zustand + `persist`): chave **`comentou.auth`** com `{ user, token }`.
+- `src/stores/auth.ts` (Zustand + `persist`): chave **`dmgo.auth`** com `{ user, token }`.
   Migra automaticamente sessões antigas de `kalisto.auth` e `orbesaldo.auth`.
-- `readToken()` em `api.ts` lê `comentou.auth.state.token` (com fallback para as chaves legadas).
-- `src/stores/theme.ts`: chave **`comentou.theme`** (`light`/`dark`), com migração de
+- `readToken()` em `api.ts` lê `dmgo.auth.state.token` (com fallback para as chaves legadas).
+- `src/stores/theme.ts`: chave **`dmgo.theme`** (`light`/`dark`), com migração de
   `kalisto.theme` e preferência inicial do sistema (só grava quando o usuário alterna o tema).
 - `queryClient.clear()` é chamado em login, confirmação de e-mail, logout e exclusão de conta
   para nunca reaproveitar dados de uma sessão anterior no mesmo navegador.
@@ -48,7 +48,7 @@ por um único `request<T>()` que:
 usa `code` e `email` para exibir o botão de reenvio.
 
 Em qualquer `401` com token (exceto `/auth/login`), `request()` dispara o evento
-`comentou:unauthorized` na `window`; o `SessionBootstrap` limpa o cache do React Query, faz
+`dmgo:unauthorized` na `window`; o `SessionBootstrap` limpa o cache do React Query, faz
 logout e navega para `/login` — sessão expirada/bloqueada não deixa telas quebradas.
 
 ## 4. Grupos do cliente
@@ -81,7 +81,7 @@ As respostas seguem os tipos de `src/types.ts` (`PlanAccess`, `PrivacySummary`, 
 - `oauthStatus()` → `GET /social-accounts/oauth/status` (`{ enabled, hasConfigId, missing? }`);
   a página `/contas` só habilita o botão principal quando `enabled === true`.
 - `oauthStart()` → `POST /social-accounts/oauth/start` (`{ url }`); a API também envia
-  `Set-Cookie: comentou_oauth_nonce=...; HttpOnly; SameSite=Lax; Path=/api/v1/social-accounts/oauth; Max-Age=<TTL>`
+  `Set-Cookie: dmgo_oauth_nonce=...; HttpOnly; SameSite=Lax; Path=/api/v1/social-accounts/oauth; Max-Age=<TTL>`
   (`Secure` em produção), armazenado pelo navegador porque o `request()` usa
   `credentials: 'include'`. O front redireciona `window.location.href = url` para o diálogo da
   Meta (não abre popup). O callback público exige esse cookie junto com o `state` e sempre o

@@ -27,7 +27,7 @@ const RESOURCE_ORDER: PlanResource[] = [
   'socialAccounts',
   'shortLinks',
   'analytics',
-  'tiktokBeta',
+  'broadcasts',
   'store',
   'exportData',
 ]
@@ -38,7 +38,7 @@ function upgradeMailto(plan: { name: string; monthlyQuota?: number; maxSocialAcc
     typeof plan.maxSocialAccounts === 'number' ? `${plan.maxSocialAccounts} conta(s)` : null,
   ].filter(Boolean)
   const subject = `Quero mudar para o plano ${plan.name}`
-  const body = `Olá! Uso o Comentou e gostaria de saber como mudar para o plano ${plan.name}${
+  const body = `Olá! Uso o DMGo e gostaria de saber como mudar para o plano ${plan.name}${
     details.length > 0 ? ` (${details.join(', ')})` : ''
   }.`
   return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
@@ -85,7 +85,7 @@ export function Plans() {
     onError: (error: Error) => toast.error(error.message),
   })
 
-  const quota = access && access.monthlyQuota > 0
+  const quota = access && !access.isAdmin && access.monthlyQuota > 0
     ? {
         used: access.monthlyActionsUsed,
         total: access.monthlyQuota,
@@ -135,19 +135,24 @@ export function Plans() {
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {access?.isAdmin ? <Badge tone="accent">Admin</Badge> : null}
+              {access?.isGift ? <Badge tone="accent">Gift (cortesia)</Badge> : null}
               {access?.expired ? <Badge tone="warning">Assinatura vencida</Badge> : null}
               {activePlan ? (
-                <Badge tone="success">Assinatura ativa</Badge>
+                <Badge tone="success">{access?.isAdmin ? 'Acesso administrativo' : access?.isGift ? 'Plano Gift ativo' : 'Assinatura ativa'}</Badge>
               ) : (
                 <Badge tone="warning">Sem plano ativo</Badge>
               )}
             </div>
             <p className="mt-4 text-sm font-medium text-brand-900">
-              {currentPlan && currentPlan.priceMonthly > 0
-                ? `${formatCurrency(currentPlan.priceMonthly)} por mês`
-                : activePlan
-                  ? 'Plano administrador'
-                  : 'Nenhuma assinatura ativa'}
+              {access?.isAdmin
+                ? 'Acesso administrativo · todos os recursos liberados, sem cobrança'
+                : access?.isGift
+                  ? 'Plano Gift (cortesia) · não expira por assinatura'
+                  : currentPlan && currentPlan.priceMonthly > 0
+                    ? `${formatCurrency(currentPlan.priceMonthly)} por mês`
+                    : activePlan
+                      ? 'Plano concedido pelo administrador'
+                      : 'Nenhuma assinatura ativa'}
             </p>
 
             {quota ? (
@@ -234,15 +239,21 @@ export function Plans() {
                       </li>
                     ))}
                   </ul>
-                  <a href={planCtaHref(plan, { loggedIn: true })} className="mt-4">
-                    <Button
-                      variant={plan.highlight ? 'primary' : 'secondary'}
-                      size="sm"
-                      className="w-full justify-center"
-                    >
-                      {activePlan ? `Mudar para ${plan.name}` : `Assinar o ${plan.name}`} <ArrowRight size={14} />
-                    </Button>
-                  </a>
+                  {access?.isAdmin ? (
+                    <p className="mt-4 rounded-lg bg-accent-50 px-3 py-2 text-center text-[11px] font-medium text-accent-800">
+                      Você é admin: todos os recursos estão liberados e os planos são gerenciados em Gestão → Planos.
+                    </p>
+                  ) : (
+                    <a href={planCtaHref(plan, { loggedIn: true })} className="mt-4">
+                      <Button
+                        variant={plan.highlight ? 'primary' : 'secondary'}
+                        size="sm"
+                        className="w-full justify-center"
+                      >
+                        {activePlan ? `Mudar para ${plan.name}` : `Assinar o ${plan.name}`} <ArrowRight size={14} />
+                      </Button>
+                    </a>
+                  )}
                 </Card>
               ))}
           </div>
@@ -254,7 +265,7 @@ export function Plans() {
           <h2 className="text-sm font-semibold">Comparativo de recursos</h2>
           <p className="mt-0.5 text-xs text-ink-500">
             Todos os planos incluem automações ilimitadas, contas conectadas, links curtos e loja. Pro e Agência
-            liberam relatórios avançados, exportação completa e TikTok em beta (quando liberado).
+            liberam relatórios avançados, exportação completa e disparos em lote (100 contatos a cada 15 min).
           </p>
         </div>
         <div className="overflow-x-auto">
@@ -322,7 +333,7 @@ export function Plans() {
       <div>
         <h2 className="text-sm font-semibold">Minhas compras</h2>
         <p className="mt-1 text-xs text-ink-500">
-          Serviços, orientações e consultorias adquiridos na loja do Comentou.
+          Serviços, orientações e consultorias adquiridos na loja do DMGo.
         </p>
 
         <div className="mt-3">

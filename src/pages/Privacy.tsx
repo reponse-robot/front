@@ -45,7 +45,7 @@ export function Privacy() {
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `comentou-meus-dados-${new Date().toISOString().slice(0, 10)}.json`
+      link.download = `dmgo-meus-dados-${new Date().toISOString().slice(0, 10)}.json`
       document.body.appendChild(link)
       link.click()
       link.remove()
@@ -65,7 +65,7 @@ export function Privacy() {
     <div className="min-h-full bg-canvas">
       <header className="border-b border-ink-300/70 bg-surface">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <Link to={token ? '/' : '/login'} aria-label="Comentou">
+          <Link to={token ? '/' : '/login'} aria-label="DMGo">
             <Logo />
           </Link>
           <div className="flex items-center gap-2">
@@ -97,10 +97,10 @@ export function Privacy() {
             <ShieldCheck size={12} /> Privacidade em linguagem simples
           </Badge>
           <h1 className="font-display text-2xl font-semibold sm:text-3xl">
-            O que o Comentou guarda sobre você
+            O que o DMGo guarda sobre você
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-600">
-            O Comentou responde comentários no Instagram e no Facebook usando apenas as APIs oficiais da Meta. Nunca
+            O DMGo responde comentários no Instagram e no Facebook usando apenas as APIs oficiais da Meta. Nunca
             pedimos sua senha do Instagram/Facebook, nunca acessamos sua conta por fora da API oficial e não vendemos
             dados. Abaixo está exatamente o que fica no seu navegador e o que vai para a API.
           </p>
@@ -114,22 +114,22 @@ export function Privacy() {
             <h2 className="mt-3 text-base font-semibold">1. O que fica no seu navegador</h2>
             <ul className="mt-3 space-y-2 text-sm text-ink-600">
               <li>
-                • Sessão de login em <code>comentou.auth</code>: token JWT, nome, e-mail, tipo e plano do usuário.
+                • Sessão de login em <code>dmgo.auth</code>: token JWT, nome, e-mail, tipo e plano do usuário.
               </li>
               <li>
-                • Tema claro/escuro em <code>comentou.theme</code>, salvo somente quando você escolhe (na primeira
+                • Tema claro/escuro em <code>dmgo.theme</code>, salvo somente quando você escolhe (na primeira
                 visita seguimos a preferência do sistema).
               </li>
               <li>• Exportações em PDF, CSV e Excel são montadas no seu navegador.</li>
               <li>• Nenhum token de rede social é salvo no navegador.</li>
               <li>
                 • As fontes Inter e Sora são carregadas do Google Fonts, o que envia seu IP e user-agent ao Google;
-                o Comentou não usa cookies nem rastreadores.
+                o DMGo não usa cookies nem rastreadores.
               </li>
             </ul>
             <div className="mt-3 rounded-lg bg-canvas p-3 text-xs text-ink-600">
-              <Lock size={13} className="mr-1 inline" /> Chaves locais: <code>comentou.auth</code> e{' '}
-              <code>comentou.theme</code>.
+              <Lock size={13} className="mr-1 inline" /> Chaves locais: <code>dmgo.auth</code> e{' '}
+              <code>dmgo.theme</code>.
             </div>
           </Card>
 
@@ -284,18 +284,18 @@ export function Privacy() {
         <Card className="p-5">
           <h2 className="text-sm font-semibold">Termos em linguagem simples</h2>
           <ul className="mt-3 space-y-2 text-sm text-ink-600">
-            <li>• O Comentou automatiza respostas a comentários e DMs no Instagram e Facebook usando APIs oficiais.</li>
+            <li>• O DMGo automatiza respostas a comentários e DMs no Instagram e Facebook usando APIs oficiais.</li>
             <li>• O TikTok está em beta e será liberado quando a integração oficial estiver disponível.</li>
             <li>• O uso está sujeito à cota mensal de execuções (comentários processados) do seu plano e às políticas da Meta.</li>
             <li>• Você pode pedir a exportação ou a exclusão dos seus dados a qualquer momento.</li>
             <li>
-              • Dúvidas sobre privacidade: <a href="mailto:contato@comentou.app.br" className="font-medium text-brand-700 underline">contato@comentou.app.br</a>.
+              • Dúvidas sobre privacidade: <a href="mailto:contato@dmgo.com.br" className="font-medium text-brand-700 underline">contato@dmgo.com.br</a>.
             </li>
           </ul>
         </Card>
 
         <p className="pb-6 text-center text-xs text-ink-400">
-          Comentou · Comentou, chegou na DM. ·{' '}
+          DMGo · Comentou, chegou na DM. ·{' '}
           {user?.email ? `Sessão de ${user.email}` : 'Automação de comentários para criadores'}
         </p>
       </main>
