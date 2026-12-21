@@ -30,8 +30,10 @@ import type {
   QueueStats,
   RegisterResult,
   ShortLink,
+  ResolvedSocialPost,
   SocialAccount,
   SocialAccountInput,
+  SocialAccountPostsResult,
   SocialAccountWebhookResult,
   User,
   WeeklySummary,
@@ -254,6 +256,15 @@ export const api = {
       request<SocialAccountWebhookResult>(
         `/social-accounts/${encodeURIComponent(id)}/subscribe-webhook`,
         { method: 'POST' },
+      ),
+    posts: (id: string, limit = 25) =>
+      request<SocialAccountPostsResult>(
+        `/social-accounts/${encodeURIComponent(id)}/posts?limit=${encodeURIComponent(String(limit))}`,
+      ),
+    resolvePost: (id: string, url: string) =>
+      request<ResolvedSocialPost>(
+        `/social-accounts/${encodeURIComponent(id)}/resolve-post`,
+        { method: 'POST', body: JSON.stringify({ url }) },
       ),
     remove: (id: string) =>
       request<{ id: string; removed: boolean }>(`/social-accounts/${id}`, { method: 'DELETE' }),

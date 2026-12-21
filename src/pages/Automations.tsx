@@ -1,15 +1,28 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { Bot, MessageSquareText, Pencil, Plus, Power, PowerOff, Trash2, Zap } from 'lucide-react'
+import {
+  Bot,
+  Link2,
+  MessageSquareText,
+  Pencil,
+  Plus,
+  Power,
+  PowerOff,
+  RefreshCw,
+  Trash2,
+  Zap,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { PLATFORM_LABELS } from '@/lib/catalog'
-import { formatDateTime } from '@/lib/format'
+import { formatDate, formatDateTime } from '@/lib/format'
 import type {
   ActionChannel,
   AutomationInput,
   AutomationRule,
+  ResolvedSocialPost,
+  SocialPostOption,
   TriggerType,
 } from '@/types'
 import {
@@ -51,6 +64,9 @@ interface AutomationForm {
   id: string | null
   name: string
   socialAccountId: string
+  /** Link completo ou ID exibido no campo (pode ser link ainda não resolvido). */
+  postInput: string
+  /** ID externo resolvido enviado ao salvar (string vazia = todos os posts). */
   postExternalId: string
   triggerType: TriggerType
   keywords: string
@@ -66,6 +82,7 @@ const EMPTY_FORM: AutomationForm = {
   id: null,
   name: '',
   socialAccountId: '',
+  postInput: '',
   postExternalId: '',
   triggerType: 'COMMENT_KEYWORD',
   keywords: '',
@@ -82,6 +99,7 @@ function toForm(rule: AutomationRule): AutomationForm {
     id: rule.id,
     name: rule.name,
     socialAccountId: rule.socialAccountId,
+    postInput: rule.postExternalId ?? '',
     postExternalId: rule.postExternalId ?? '',
     triggerType: rule.triggerType,
     keywords: rule.keywords.join(', '),
@@ -101,12 +119,39 @@ function lines(value: string): string[] {
     .filter(Boolean)
 }
 
+const POST_RESOLVE_FALLBACK =
+  'Não consegui identificar o post por esse link. Use um link de post do Instagram ou selecione um post recente.'
+
+const MATCHED_BY_LABELS: Record<string, string> = {
+  id: 'ID informado',
+  permalink: 'link do post',
+  shortcode: 'shortcode do link',
+  url: 'link do Facebook',
+}
+
+function isPurePostIdInput(value: string): boolean {
+  const trimmed = value.trim()
+  if (!trimmed || /^https?:\/\//i.test(trimmed) || /\s/.test(trimmed)) return false
+  return /^(?=.*\d)[A-Za-z0-9_-]{3,120}$/.test(trimmed)
+}
+
+function postOptionLabel(post: SocialPostOption): string {
+  const caption = (post.caption ?? '').replace(/\s+/g, ' ').trim()
+  const shortCaption = caption.length > 70 ? `${caption.slice(0, 70)}…` : caption || '(sem legenda)'
+  const date = post.timestamp ? formatDate(post.timestamp) : 'sem data'
+  const type = post.mediaType ? ` · ${post.mediaType}` : ''
+  return `${shortCaption} — ${date}${type}`
+}
+
 export function Automations() {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const [form, setForm] = useState<AutomationForm | null>(null)
   const [formError, setFormError] = useState('')
   const [deleting, setDeleting] = useState<AutomationRule | null>(null)
+  const [postResolveError, setPostResolveError] = useState('')
+  const [postResolved, setPostResolved] = useState<ResolvedSocialPost | null>(null)
+  const [resolvingPost, setResolvingPost] = useState(false)
 
   const rulesQuery = useQuery({ queryKey: ['automations'], queryFn: api.automations.list })
   const accountsQuery = useQuery({ queryKey: ['social-accounts'], queryFn: api.socialAccounts.list })
@@ -119,8 +164,104 @@ export function Automations() {
   const accountMap = useMemo(() => new Map(accounts.map((account) => [account.id, account])), [accounts])
   const linkMap = useMemo(() => new Map(links.map((link) => [link.id, link])), [links])
 
+  const selectedAccountId = form?.socialAccountId ?? ''
+  const postsQuery = useQuery({
+    queryKey: ['social-account-posts', selectedAccountId],
+    queryFn: () => api.socialAccounts.posts(selectedAccountId, 25),
+    enabled: Boolean(form && selectedAccountId),
+    staleTime: 60_000,
+    retry: false,
+  })
+  const recentPosts = postsQuery.data?.posts ?? []
+
+  function resetPostState() {
+    setPostResolveError('')
+    setPostResolved(null)
+    setResolvingPost(false)
+  }
+
+  async function resolvePostFromInput(input: { accountId: string; value: string }): Promise<string | null> {
+    const raw = input.value.trim()
+    if (!raw) {
+      setPostResolveError('')
+      setPostResolved(null)
+      return null
+    }
+    if (!input.accountId) {
+      setPostResolveError('Selecione uma conta conectada antes de resolver o link do post.')
+      return null
+    }
+    if (isPurePostIdInput(raw)) {
+      setPostResolveError('')
+      setPostResolved({ postId: raw, matchedBy: 'id' })
+      setForm((prev) => (prev && prev.postInput.trim() === raw ? { ...prev, postExternalId: raw } : prev))
+      return raw
+    }
+    if (!/^https?:\/\//i.test(raw)) {
+      setPostResolveError(POST_RESOLVE_FALLBACK)
+      setPostResolved(null)
+      setForm((prev) => (prev && prev.postInput.trim() === raw ? { ...prev, postExternalId: '' } : prev))
+      return null
+    }
+    setResolvingPost(true)
+    setPostResolveError('')
+    try {
+      const resolved = await api.socialAccounts.resolvePost(input.accountId, raw)
+      setPostResolved(resolved)
+      setForm((prev) =>
+        prev && prev.postInput.trim() === raw ? { ...prev, postExternalId: resolved.postId } : prev,
+      )
+      return resolved.postId
+    } catch {
+      setPostResolved(null)
+      setPostResolveError(POST_RESOLVE_FALLBACK)
+      setForm((prev) => (prev && prev.postInput.trim() === raw ? { ...prev, postExternalId: '' } : prev))
+      return null
+    } finally {
+      setResolvingPost(false)
+    }
+  }
+
+  function handlePostInputChange(value: string) {
+    setForm((prev) => (prev ? { ...prev, postInput: value, postExternalId: '' } : prev))
+    setPostResolveError('')
+    setPostResolved(null)
+  }
+
+  function handlePostInputBlur() {
+    if (!form) return
+    const raw = form.postInput.trim()
+    if (!raw || form.postExternalId) return
+    if (isPurePostIdInput(raw)) {
+      setForm({ ...form, postExternalId: raw })
+      setPostResolved({ postId: raw, matchedBy: 'id' })
+      setPostResolveError('')
+      return
+    }
+    if (/^https?:\/\//i.test(raw)) {
+      void resolvePostFromInput({ accountId: form.socialAccountId, value: raw })
+    }
+  }
+
+  function selectRecentPost(postId: string) {
+    if (!form) return
+    const post = recentPosts.find((item) => item.id === postId)
+    if (!post) return
+    setForm({ ...form, postExternalId: post.id, postInput: post.permalink || post.id })
+    setPostResolved({
+      postId: post.id,
+      matchedBy: 'permalink',
+      permalink: post.permalink,
+      caption: post.caption,
+      mediaType: post.mediaType,
+      timestamp: post.timestamp,
+    })
+    setPostResolveError('')
+  }
+
   useEffect(() => {
     if (searchParams.get('nova') === '1' && !form) {
+      resetPostState()
       setForm({ ...EMPTY_FORM, socialAccountId: accounts[0]?.id ?? '' })
       setSearchParams({}, { replace: true })
     }
@@ -177,7 +318,7 @@ export function Automations() {
     onError: (error: Error) => toast.error(error.message),
   })
 
-  function onSubmit(event: FormEvent) {
+  async function onSubmit(event: FormEvent) {
     event.preventDefault()
     if (!form) return
     if (form.name.trim().length < 2) {
@@ -206,7 +347,28 @@ export function Automations() {
       return
     }
     setFormError('')
-    save.mutate(form)
+    let postExternalId = form.postExternalId.trim()
+    const postInput = form.postInput.trim()
+    if (!postInput) {
+      postExternalId = ''
+    } else if (!postExternalId) {
+      if (isPurePostIdInput(postInput)) {
+        postExternalId = postInput
+      } else {
+        const resolvedId = await resolvePostFromInput({
+          accountId: form.socialAccountId,
+          value: postInput,
+        })
+        if (!resolvedId) {
+          setFormError(POST_RESOLVE_FALLBACK)
+          return
+        }
+        postExternalId = resolvedId
+      }
+    }
+    const payloadForm: AutomationForm = { ...form, postExternalId, postInput }
+    setForm(payloadForm)
+    save.mutate(payloadForm)
   }
 
   return (
@@ -218,6 +380,7 @@ export function Automations() {
           <Button
             onClick={() => {
               setFormError('')
+              resetPostState()
               setForm({ ...EMPTY_FORM, socialAccountId: accounts[0]?.id ?? '' })
             }}
           >
@@ -254,6 +417,7 @@ export function Automations() {
               <Button
                 onClick={() => {
                   setFormError('')
+                  resetPostState()
                   setForm({ ...EMPTY_FORM, socialAccountId: accounts[0]?.id ?? '' })
                 }}
               >
@@ -298,6 +462,7 @@ export function Automations() {
                       size="icon"
                       onClick={() => {
                         setFormError('')
+                        resetPostState()
                         setForm(toForm(rule))
                       }}
                       aria-label="Editar automação"
@@ -363,6 +528,7 @@ export function Automations() {
         onClose={() => {
           setForm(null)
           setFormError('')
+          resetPostState()
         }}
         title={form?.id ? 'Editar automação' : 'Nova automação'}
         description="Use {Oi|Olá} para spintax e {{nome}}, {{username}} ou {{link}} como variáveis."
@@ -374,6 +540,7 @@ export function Automations() {
               onClick={() => {
                 setForm(null)
                 setFormError('')
+                resetPostState()
               }}
             >
               Cancelar
@@ -400,7 +567,15 @@ export function Automations() {
                 <Select
                   id="automation-account"
                   value={form.socialAccountId}
-                  onChange={(event) => setForm({ ...form, socialAccountId: event.target.value })}
+                  onChange={(event) => {
+                    resetPostState()
+                    setForm({
+                      ...form,
+                      socialAccountId: event.target.value,
+                      postInput: '',
+                      postExternalId: '',
+                    })
+                  }}
                 >
                   <option value="">Selecione…</option>
                   {accounts
@@ -458,18 +633,143 @@ export function Automations() {
               </Field>
             ) : null}
 
-            <Field
-              label="ID do post (opcional)"
-              htmlFor="automation-post"
-              hint="Deixe vazio para valer em todos os posts. Preencha com o ID do post no Instagram/Facebook para restringir."
-            >
-              <Input
-                id="automation-post"
-                value={form.postExternalId}
-                onChange={(event) => setForm({ ...form, postExternalId: event.target.value })}
-                placeholder="Ex.: 17890012345678901"
-              />
-            </Field>
+            <div className="space-y-3 rounded-lg border border-ink-300/60 bg-canvas p-3">
+              <Field
+                label="Selecionar dos últimos posts"
+                htmlFor="automation-post-pick"
+                hint="Escolha um post recente da conta ou cole o link/ID do post abaixo."
+              >
+                <Select
+                  id="automation-post-pick"
+                  value={
+                    recentPosts.some((post) => post.id === form.postExternalId) ? form.postExternalId : ''
+                  }
+                  onChange={(event) => selectRecentPost(event.target.value)}
+                  disabled={
+                    !form.socialAccountId ||
+                    postsQuery.isLoading ||
+                    postsQuery.isError ||
+                    recentPosts.length === 0
+                  }
+                >
+                  <option value="">
+                    {!form.socialAccountId
+                      ? 'Selecione uma conta primeiro'
+                      : postsQuery.isLoading
+                        ? 'Carregando posts recentes…'
+                        : postsQuery.isError
+                          ? 'Não foi possível carregar os posts'
+                          : recentPosts.length === 0
+                            ? 'Nenhum post recente encontrado'
+                            : 'Selecione um post recente…'}
+                  </option>
+                  {recentPosts.map((post) => (
+                    <option key={post.id} value={post.id}>
+                      {postOptionLabel(post)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              {postsQuery.isError ? (
+                <p className="flex flex-wrap items-center gap-2 text-xs text-amber-800">
+                  Não foi possível carregar os últimos posts desta conta. Você ainda pode colar o link ou
+                  informar o ID do post abaixo.
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    onClick={() => void postsQuery.refetch()}
+                    disabled={postsQuery.isFetching}
+                  >
+                    Tentar novamente
+                  </Button>
+                </p>
+              ) : null}
+
+              <Field
+                label="Post específico (opcional)"
+                htmlFor="automation-post"
+                hint={
+                  form.id && form.postExternalId && form.postInput.trim() === form.postExternalId
+                    ? `ID atual: ${form.postExternalId}. Substitua por um link completo ou selecione um post recente para trocar.`
+                    : 'Deixe vazio para valer em todos os posts. Cole o link completo do post do Instagram/Facebook (ou informe o ID) e clique em “Usar este link”.'
+                }
+              >
+                <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+                  <Input
+                    id="automation-post"
+                    value={form.postInput}
+                    onChange={(event) => handlePostInputChange(event.target.value)}
+                    onBlur={handlePostInputBlur}
+                    placeholder="https://www.instagram.com/p/... ou ID do post"
+                    disabled={resolvingPost}
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="shrink-0"
+                    onClick={() =>
+                      void resolvePostFromInput({
+                        accountId: form.socialAccountId,
+                        value: form.postInput,
+                      })
+                    }
+                    disabled={resolvingPost || !form.postInput.trim() || !form.socialAccountId}
+                  >
+                    {resolvingPost ? (
+                      <RefreshCw size={14} className="animate-spin" />
+                    ) : (
+                      <Link2 size={14} />
+                    )}{' '}
+                    {resolvingPost ? 'Identificando…' : 'Usar este link'}
+                  </Button>
+                </div>
+              </Field>
+
+              {postResolveError ? (
+                <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+                  {postResolveError}
+                </p>
+              ) : null}
+
+              {postResolved ? (
+                <div className="rounded-lg border border-ink-300/60 bg-surface p-3 text-xs">
+                  <p className="font-semibold text-ink-800">Post identificado</p>
+                  <p className="mt-1 break-all text-ink-600">
+                    ID: <code className="rounded bg-canvas px-1">{postResolved.postId}</code> ·{' '}
+                    {MATCHED_BY_LABELS[postResolved.matchedBy] ?? postResolved.matchedBy}
+                  </p>
+                  {postResolved.permalink ? (
+                    <a
+                      href={postResolved.permalink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-1 block break-all text-brand-700 underline"
+                    >
+                      {postResolved.permalink}
+                    </a>
+                  ) : null}
+                  {postResolved.caption ? (
+                    <p className="mt-1 line-clamp-2 text-ink-600">{postResolved.caption}</p>
+                  ) : null}
+                  {postResolved.mediaType || postResolved.timestamp ? (
+                    <p className="mt-1 text-ink-500">
+                      {[
+                        postResolved.mediaType,
+                        postResolved.timestamp ? formatDateTime(postResolved.timestamp) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  ) : null}
+                </div>
+              ) : form.id && form.postExternalId && form.postInput.trim() === form.postExternalId ? (
+                <p className="text-xs text-ink-500">
+                  ID atual: <code className="rounded bg-surface px-1">{form.postExternalId}</code>
+                </p>
+              ) : null}
+            </div>
 
             {form.actionChannel === 'PUBLIC_REPLY' || form.actionChannel === 'BOTH' ? (
               <Field

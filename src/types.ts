@@ -226,6 +226,31 @@ export interface SocialAccount {
   updatedAt: string
 }
 
+export interface SocialPostOption {
+  id: string
+  caption: string | null
+  mediaType: string | null
+  permalink: string | null
+  thumbnailUrl: string | null
+  timestamp: string | null
+}
+
+export interface SocialAccountPostsResult {
+  platform: SocialPlatform
+  posts: SocialPostOption[]
+}
+
+export type SocialPostMatchedBy = 'id' | 'permalink' | 'shortcode' | 'url'
+
+export interface ResolvedSocialPost {
+  postId: string
+  matchedBy: SocialPostMatchedBy
+  permalink?: string | null
+  caption?: string | null
+  mediaType?: string | null
+  timestamp?: string | null
+}
+
 export interface SocialAccountWebhookResult {
   account: SocialAccount
   ok: boolean

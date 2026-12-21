@@ -98,10 +98,24 @@ Outros elementos do shell:
 
 ### Automations (`/automacoes`)
 
-- Lista com status, conta, gatilho, canal, keywords, cooldown e link curto.
-- Modal de criação/edição: nome, conta, post (opcional), gatilho (`COMMENT_ANY` ou
-  `COMMENT_KEYWORD` + keywords), canal (`PUBLIC_REPLY`, `DIRECT_MESSAGE`, `BOTH`), templates de
-  resposta pública e DM (um por linha, spintax), link curto, cooldown e ativo.
+- Lista com status, conta, gatilho, canal, keywords, cooldown, link curto e post da regra.
+- Modal de criação/edição: nome, conta, **Post específico (opcional)**, gatilho (`COMMENT_ANY`
+  ou `COMMENT_KEYWORD` + keywords), canal (`PUBLIC_REPLY`, `DIRECT_MESSAGE`, `BOTH`), templates
+  de resposta pública e DM (um por linha, spintax), link curto, cooldown e ativo.
+- **Post específico:** aceita link completo do post do Instagram/Facebook ou ID. Estado separado
+  `postInput` (link/ID exibido) e `postExternalId` (ID resolvido enviado ao salvar). Ao colar um
+  link, o botão **Usar este link** (ou `onBlur`) chama
+  `POST /social-accounts/:accountId/resolve-post` com a conta selecionada; mostra spinner,
+  preenche o ID e exibe preview (permalink/caption/tipo/data). Falha mostra mensagem inline
+  (“Não consegui identificar o post por esse link...”) e não salva link cru como ID.
+- **Selecionar dos últimos posts:** carrega `GET /social-accounts/:accountId/posts?limit=25`
+  quando há conta selecionada e exibe caption resumida + data + tipo; ao escolher, define
+  `postExternalId` e `postInput = permalink || id`. Trata loading, erro (aviso + “Tentar
+  novamente”, mantendo o campo manual) e lista vazia (permite colar ID/link).
+- No submit, se houver `postInput` ainda não resolvido, resolve antes de salvar (ID puro é
+  aceito direto) e bloqueia com erro se não conseguir; `postInput` vazio envia
+  `postExternalId: null` (todos os posts). Ao editar uma regra existente, `postInput` inicia com
+  o ID atual e a dica lembra que dá para substituir por link ou post recente.
 - Toggle rápido (`PATCH /automations/:id/toggle`) e exclusão com confirmação.
 - `?nova=1` abre o modal automaticamente (link da sidebar).
 

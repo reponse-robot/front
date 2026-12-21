@@ -36,7 +36,10 @@ abra o front pela URL do túnel — detalhes em `../API/docs/AMBIENTE_E_CONFIGUR
   e atividade recente.
 - **Automações** (`/automacoes`): regras por conta social, gatilho por palavra-chave ou qualquer
   comentário, canal (resposta pública, DM ou ambos), templates com spintax, link rastreável,
-  cooldown e ativação.
+  cooldown e ativação. O post específico (opcional) aceita **link completo do Instagram/Facebook
+  ou ID**, com botão **Usar este link** (resolve via API e mostra preview) e seletor **Selecionar
+  dos últimos posts** da conta (caption, data e tipo); falha na resolução não salva o link cru e
+  falha ao listar posts mantém o preenchimento manual por ID/link.
 - **Contas conectadas** (`/contas`): conexão automática oficial da Meta (**“Conectar com
   Instagram/Facebook”** → OAuth com seleção de Páginas e Instagram Professional), conexão manual
   como opção secundária “Conexão manual (avançado)”, tokens criptografados na API (AES-256-GCM),
