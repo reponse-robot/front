@@ -4,6 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity,
   AlertTriangle,
+  ArrowRight,
   Bot,
   ChevronDown,
   CreditCard,
@@ -26,12 +27,13 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { formatDate } from '@/lib/format'
 import { useAuth } from '@/stores/auth'
 import { useTheme } from '@/stores/theme'
 import { canAccessResource, formatQuota, hasActivePlan, planLabel } from '@/lib/catalog'
 import { usePlanAccess } from '@/hooks/usePlanAccess'
 import type { PlanResource } from '@/types'
-import { Avatar, Badge, Button } from '@/components/ui'
+import { Avatar, Badge, Button, Modal } from '@/components/ui'
 import { Logo } from '@/components/Logo'
 
 interface NavItem {
@@ -73,12 +75,32 @@ const baseGroups: NavGroup[] = [
 export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [userMenu, setUserMenu] = useState(false)
+  const [dismissedExpiryKey, setDismissedExpiryKey] = useState<string | null>(null)
   const { user, logout } = useAuth()
   const { theme, toggle: toggleTheme } = useTheme()
   const { data: planAccess } = usePlanAccess()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const location = useLocation()
+
+  // Modal global de plano vencido (Gift expirado ou assinatura vencida/ausente):
+  // todos os recursos já estão bloqueados pela API; a ação leva a /planos.
+  const expiryModalKey =
+    planAccess?.expired && !planAccess.isAdmin
+      ? `${planAccess.billingPlan}:${planAccess.expiresAt ?? ''}`
+      : null
+  // Chegou em /planos redirecionado pela raiz (HomePage) com o plano vencido:
+  // mostra o modal de alerta também nessa primeira entrada. Navegações normais
+  // para /planos não exibem o modal (a própria página já mostra a renovação).
+  const planExpiredRedirect = Boolean(
+    (location.state as { planExpired?: boolean } | null)?.planExpired,
+  )
+  const showExpiredModal = Boolean(
+    expiryModalKey &&
+      (location.pathname !== '/planos' || planExpiredRedirect) &&
+      dismissedExpiryKey !== expiryModalKey,
+  )
+  const dismissExpiredModal = () => setDismissedExpiryKey(expiryModalKey)
 
   const adminGroup: NavGroup | null =
     user?.type === 'admin'
@@ -257,7 +279,11 @@ export function AppShell() {
               </div>
               <p className="mt-1.5 text-[11px] leading-relaxed text-brand-800/75">
                 {formatQuota(planAccess.monthlyActionsUsed)} de {formatQuota(planAccess.monthlyQuota)} execuções neste mês
-                {planAccess.isGift ? ' · cortesia' : ''}
+                {planAccess.isGift
+                  ? planAccess.expiresAt
+                    ? ` · Gift válido até ${formatDate(planAccess.expiresAt)}`
+                    : ' · cortesia'
+                  : ''}
               </p>
               <NavLink to="/planos" className="mt-1 inline-block text-[11px] font-semibold text-brand-700">
                 Ver planos →
@@ -266,13 +292,15 @@ export function AppShell() {
           ) : (
             <div className="rounded-lg border border-brand-200 bg-brand-50 p-3">
               <p className="flex items-center gap-1.5 text-[11px] font-semibold text-brand-800">
-                <Zap size={12} /> Sem plano ativo
+                <Zap size={12} /> {planAccess.expired ? 'Plano vencido' : 'Sem plano ativo'}
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-brand-800/80">
-                Assine para liberar automações, contas e links.
+                {planAccess.expired
+                  ? 'Seu acesso foi bloqueado e as automações foram desativadas. Renove para voltar a usar e reative as automações após pagar.'
+                  : 'Assine para liberar automações, contas e links.'}
               </p>
               <NavLink to="/planos" className="mt-2 inline-block text-[11px] font-semibold text-brand-700">
-                Escolher plano →
+                {planAccess.expired ? 'Renovar plano →' : 'Escolher plano →'}
               </NavLink>
             </div>
           )
@@ -333,12 +361,14 @@ export function AppShell() {
 
           <div className="ml-auto flex items-center gap-2">
             <Badge tone="brand" className="hidden sm:inline-flex">
-              {planAccess?.isAdmin ? 'Admin' : planLabel(planCode)}
-              {planAccess?.isGift ? ' · Gift' : ''}
+              {planAccess?.isAdmin
+                ? 'Admin'
+                : planLabel(planAccess?.expired ? planAccess.billingPlan : planCode)}
+              {planAccess?.isGift ? (planAccess.expired ? ' · Gift vencido' : ' · Gift') : ''}
             </Badge>
-            {planAccess?.expired ? (
+            {planAccess?.expired && !planAccess.isGift ? (
               <Badge tone="warning" className="hidden sm:inline-flex">
-                Pagamento pendente
+                Plano vencido
               </Badge>
             ) : null}
 
@@ -457,6 +487,47 @@ export function AppShell() {
           </NavLink>
         </footer>
       </div>
+
+      <Modal
+        open={showExpiredModal}
+        onClose={dismissExpiredModal}
+        title={planAccess?.isGift ? 'Seu Gift venceu' : 'Seu plano venceu'}
+        description={
+          planAccess?.expired
+            ? `Plano ${planLabel(planAccess.billingPlan)}${
+                planAccess.expiresAt ? ` · venceu em ${formatDate(planAccess.expiresAt)}` : ''
+              }`
+            : undefined
+        }
+        width="max-w-md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={dismissExpiredModal}>
+              Agora não
+            </Button>
+            <Button
+              onClick={() => {
+                dismissExpiredModal()
+                navigate('/planos')
+              }}
+            >
+              Renovar plano <ArrowRight size={14} />
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-sm leading-relaxed text-ink-600">
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-900">
+            Seu acesso está bloqueado: automações, contas sociais, links, loja, disparos e exportação ficaram
+            indisponíveis, e <strong>todas as automações foram desativadas</strong>.
+          </p>
+          <p>
+            Renove para voltar a usar o DMGo. Depois que o pagamento for confirmado, o plano é reativado
+            automaticamente, mas <strong>as automações precisam ser reativadas manualmente</strong> em{' '}
+            <strong>Automações</strong>.
+          </p>
+        </div>
+      </Modal>
     </div>
   )
 }

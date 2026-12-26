@@ -50,7 +50,11 @@ Não há estado global adicional (Redux ou Context). Dados do usuário logado s�
 - Renderiza sidebar (desktop) e drawer (mobile) com os grupos descritos em
   `ROTAS_E_NAVEGACAO.md`; itens com recurso bloqueado ganham ícone `Lock` e ficam visualmente
   atenuados.
-- Card de cota com barra `.brand-gradient`, percentual usado e restante (`monthlyActionsRemaining`).
+- Card de cota com barra `.brand-gradient`, percentual usado e restante (`monthlyActionsRemaining`)
+  e validade do Gift/assinatura; estado vencido mostra “Plano vencido” + “Renovar plano →”.
+- **Modal global de plano vencido** (`planAccess.expired && !isAdmin` e rota ≠ `/planos`, ou
+  `/planos` quando veio do redirecionamento da raiz com `state.planExpired`), dispensável, com
+  CTA “Renovar plano” → `/planos`.
 - Botão “Nova automação” → `/automacoes?nova=1`.
 - Topbar com botão de menu (mobile), título da página atual, alternador de tema e menu do
   usuário (Configurações, Privacidade, Sair).
@@ -61,7 +65,9 @@ Não há estado global adicional (Redux ou Context). Dados do usuário logado s�
 - `RequirePlanResource({ resource, children })`: usa `usePlanAccess()`; enquanto carrega mostra
   os filhos; se bloqueado mostra `PlanUpgradeGate`.
 - `PlanUpgradeGate({ resource, access })`: card centralizado com cadeado, badge do plano atual,
-  nome do recurso e CTAs “Ver planos e fazer upgrade” (`/planos`) e “Voltar ao painel” (`/`).
+  nome do recurso e CTAs para `/planos` e “Voltar ao painel” (`/`); quando `access.expired`, o
+  texto diferencia Gift vencido de assinatura vencida, o CTA vira **“Renovar plano”** e orienta a
+  reativar as automações manualmente depois de pagar.
 
 ### `PrivacySeal`
 

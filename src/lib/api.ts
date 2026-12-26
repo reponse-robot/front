@@ -202,8 +202,12 @@ export const api = {
       email: string
       type: 'user' | 'admin'
       plan: string
-      /** Se true, concede o plano como Gift (Pro)/cortesia. */
+      /** Se true, concede o plano como Gift (cortesia) pelo número de dias. */
       gift?: boolean
+      /** Plano pago espelhado quando `plan` é o pseudo-plano `gift`. */
+      giftPlan?: string
+      /** Dias de validade do Gift (padrão do servidor: 90). */
+      giftDays?: number
     }) =>
       request<AdminUser & AdminCredentialsExtras>('/users', {
         method: 'POST',
@@ -217,8 +221,11 @@ export const api = {
         password?: string
         type?: 'user' | 'admin'
         plan?: string
-        /** Gift/cortesia: plano liberado manualmente sem expiração. */
+        /** Gift/cortesia: plano liberado manualmente (com validade em dias). */
         gift?: boolean
+        giftPlan?: string
+        /** Dias de validade do Gift (omitido = mantém a data atual). */
+        giftDays?: number
         status?: 'active' | 'inactive' | 'blocked'
         sendCredentials?: boolean
         generatePassword?: boolean
@@ -238,12 +245,14 @@ export const api = {
         method: 'PATCH',
         body: JSON.stringify(input),
       }),
-    setPlan: (id: string, plan: string, options?: { gift?: boolean }) =>
+    setPlan: (id: string, plan: string, options?: { gift?: boolean; giftPlan?: string; giftDays?: number }) =>
       request<AdminUser>(`/users/${id}/plan`, {
         method: 'PATCH',
         body: JSON.stringify({
           plan,
           ...(options?.gift !== undefined ? { gift: options.gift } : {}),
+          ...(options?.giftPlan !== undefined ? { giftPlan: options.giftPlan } : {}),
+          ...(options?.giftDays !== undefined ? { giftDays: options.giftDays } : {}),
         }),
       }),
     setType: (id: string, type: 'user' | 'admin') =>
@@ -409,7 +418,15 @@ export const api = {
     resources: () => request<PlanResourceLabels>('/plan/resources'),
     access: () => request<PlanAccess>('/plan/access'),
     expire: () =>
-      request<{ checked: number; downgraded: number; skippedAdmin: number; skippedManual: number }>(
+      request<{
+        checked: number
+        downgraded: number
+        skippedAdmin: number
+        skippedManual: number
+        giftsExpired?: number
+        automationsDeactivated?: number
+        notified?: number
+      }>(
         '/plan/expire',
         { method: 'POST' },
       ),

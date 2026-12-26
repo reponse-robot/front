@@ -29,6 +29,7 @@ import {
   PLAN_RESOURCE_LABELS,
   PRODUCT_TYPE_LABELS,
   normalizePlan,
+  isPaidPlan,
   planLabel,
 } from '@/lib/catalog'
 import { formatCurrency, formatDate, formatDateTime, formatNumber } from '@/lib/format'
@@ -255,8 +256,14 @@ interface UserForm {
   email: string
   password: string
   type: 'user' | 'admin'
-  /** Valores reais do catálogo + o pseudo-plano `gift` (Gift Pro, só no admin). */
+  /** Valores reais do catálogo + o pseudo-plano `gift` (Gift/cortesia, só no admin). */
   plan: string
+  /** Plano pago espelhado quando `plan === 'gift'` (criador/pro/agencia). */
+  giftPlan: string
+  /** Dias de validade do Gift (vazio na edição = mantém a data atual). */
+  giftDays: string
+  /** Data de expiração atual do Gift (exibição na edição). */
+  currentExpiresAt: string | null
   status: 'active' | 'inactive' | 'blocked'
   /** Envia as credenciais (senha informada ou gerada pela API) por e-mail. */
   sendCredentials: boolean
@@ -269,6 +276,9 @@ const EMPTY_USER_FORM: UserForm = {
   password: '',
   type: 'user',
   plan: 'gift',
+  giftPlan: 'pro',
+  giftDays: '90',
+  currentExpiresAt: null,
   status: 'inactive',
   sendCredentials: false,
 }
@@ -281,17 +291,27 @@ function toUserForm(user: {
   role?: 'user' | 'admin'
   plan: string
   manualAccess?: boolean
+  isGift?: boolean
+  giftExpired?: boolean
+  accessExpiresAt?: string | null
   status: 'active' | 'inactive' | 'blocked'
 }): UserForm {
   const type = (user.type ?? user.role) === 'admin' ? 'admin' : 'user'
   const normalizedPlan = normalizePlan(user.plan)
+  // `isGift`/`giftExpired` cobrem também o Gift que já venceu e teve
+  // `manualAccess` zerado pela rotina diária, preservando a data para edição.
+  const isGift = type !== 'admin' && (user.manualAccess === true || user.isGift === true || user.giftExpired === true)
+  const mirror = isGift ? normalizedPlan : 'pro'
   return {
     id: user.id,
     name: user.name,
     email: user.email,
     password: '',
     type,
-    plan: type !== 'admin' && user.manualAccess === true ? 'gift' : normalizedPlan,
+    plan: isGift ? 'gift' : normalizedPlan,
+    giftPlan: isPaidPlan(mirror) ? mirror : 'pro',
+    giftDays: '',
+    currentExpiresAt: isGift ? (user.accessExpiresAt ?? null) : null,
     status: user.status === 'blocked' ? 'blocked' : user.status === 'inactive' ? 'inactive' : 'active',
     sendCredentials: false,
   }
@@ -299,7 +319,9 @@ function toUserForm(user: {
 
 function userPlanSelectValue(user: AdminUser): string {
   const isAdmin = (user.type ?? user.role) === 'admin'
-  if (!isAdmin && user.manualAccess === true) return 'gift'
+  if (!isAdmin && (user.manualAccess === true || user.isGift === true || user.giftExpired === true)) {
+    return `gift:${normalizePlan(user.plan)}`
+  }
   return normalizePlan(user.plan)
 }
 
@@ -434,10 +456,9 @@ export function Admin() {
     )
   }, [users, search])
 
-  const planOptions = useMemo(
-    () => [
-      { code: 'free', name: 'Sem plano (sem acesso)' },
-      ...(plans.length > 0
+  const paidPlanOptions = useMemo(
+    () =>
+      plans.length > 0
         ? plans
             .filter((plan) => plan.code !== 'free')
             .map((plan) => ({
@@ -448,11 +469,21 @@ export function Admin() {
             { code: 'criador', name: 'Criador' },
             { code: 'pro', name: 'Pro' },
             { code: 'agencia', name: 'Agência' },
-          ]),
-      // Pseudo-plano somente do painel admin: equivale ao Pro como cortesia.
-      { code: 'gift', name: 'Gift (Pro)' },
-    ],
+          ],
     [plans],
+  )
+
+  const planOptions = useMemo(
+    () => [
+      { code: 'free', name: 'Sem plano (sem acesso)' },
+      ...paidPlanOptions,
+      // Pseudo-planos somente do painel admin: Gift espelhando um plano pago.
+      ...paidPlanOptions.map((plan) => ({
+        code: `gift:${plan.code}`,
+        name: `Gift (${plan.name})`,
+      })),
+    ],
+    [paidPlanOptions],
   )
   const activePlanCount = plans.filter((plan) => plan.active && plan.code !== 'free').length
   const atPlanLimit = activePlanCount >= 3
@@ -594,13 +625,27 @@ export function Admin() {
   })
 
   const setPlan = useMutation({
-    mutationFn: ({ id, plan, gift }: { id: string; plan: string; gift?: boolean }) =>
-      api.users.setPlan(id, plan, gift === undefined ? undefined : { gift }),
+    mutationFn: ({
+      id,
+      plan,
+      gift,
+      giftDays,
+    }: {
+      id: string
+      plan: string
+      gift?: boolean
+      giftDays?: number
+    }) =>
+      api.users.setPlan(id, plan, {
+        ...(gift === undefined ? {} : { gift }),
+        ...(giftDays === undefined ? {} : { giftDays }),
+      }),
     onSuccess: (user, variables) => {
-      const giftPro = variables.plan === 'pro' && variables.gift === true
       toast.success(
-        giftPro
-          ? `Gift (Pro) concedido a ${user.name}.`
+        variables.gift
+          ? user.giftExpired
+            ? `Gift (${planLabel(user.plan)}) atualizado para ${user.name}; a validade vencida foi mantida — edite o usuário e informe novos dias para renovar.`
+            : `Gift (${planLabel(user.plan)}) concedido a ${user.name}.`
           : `Plano de ${user.name} agora é ${planLabel(user.plan)}.`,
       )
       void queryClient.invalidateQueries({ queryKey: ['users', 'all'] })
@@ -626,9 +671,11 @@ export function Admin() {
 
   const saveUser = useMutation({
     mutationFn: (data: UserForm) => {
-      const giftPlan = data.plan === 'gift'
-      const plan = giftPlan ? 'pro' : data.plan
-      const type = giftPlan ? 'user' : data.type
+      const gift = data.plan === 'gift'
+      const plan = gift ? normalizePlan(data.giftPlan) : data.plan
+      const type = gift ? 'user' : data.type
+      const giftDaysValue =
+        gift && data.giftDays.trim() !== '' ? Number(data.giftDays.trim()) : undefined
       if (data.id) {
         return api.users.update(data.id, {
           name: data.name.trim(),
@@ -636,7 +683,8 @@ export function Admin() {
           ...(data.password ? { password: data.password } : {}),
           type,
           plan,
-          gift: giftPlan,
+          gift,
+          ...(giftDaysValue !== undefined ? { giftDays: giftDaysValue } : {}),
           status: data.status,
           ...(data.sendCredentials ? { sendCredentials: true } : {}),
         })
@@ -648,7 +696,8 @@ export function Admin() {
         email: data.email.trim().toLowerCase(),
         type,
         plan,
-        gift: giftPlan,
+        gift,
+        ...(giftDaysValue !== undefined ? { giftDays: giftDaysValue } : {}),
       })
     },
     onSuccess: (result) => {
@@ -769,6 +818,21 @@ export function Admin() {
       setUserError('A senha deve ter pelo menos 8 caracteres.')
       return
     }
+    if (userForm.plan === 'gift') {
+      if (!isPaidPlan(userForm.giftPlan)) {
+        setUserError('Escolha o plano pago que o Gift deve espelhar (Criador, Pro ou Agência).')
+        return
+      }
+      if (userForm.giftDays.trim() !== '') {
+        const days = Number(userForm.giftDays.trim())
+        if (!Number.isInteger(days) || days < 0 || days > 3650) {
+          setUserError(
+            'Informe os dias de validade do Gift (1 a 3650; 0 = sem expiração) ou deixe vazio para manter a data atual.',
+          )
+          return
+        }
+      }
+    }
     setUserError('')
     saveUser.mutate(userForm)
   }
@@ -831,8 +895,11 @@ export function Admin() {
   const expireSubscriptions = useMutation({
     mutationFn: api.plan.expire,
     onSuccess: (result) => {
+      const extra = result.giftsExpired !== undefined || result.automationsDeactivated !== undefined || result.notified !== undefined
       toast.success(
-        `Verificação concluída: ${result.downgraded} conta(s) voltaram para sem plano · ${result.skippedAdmin} admin(s) preservado(s) · ${result.skippedManual} liberação(ões) manual(is) preservada(s).`,
+        extra
+          ? `Verificação concluída: ${result.downgraded} assinatura(s) vencida(s) · ${result.giftsExpired ?? 0} Gift(s) vencido(s) · ${result.automationsDeactivated ?? 0} automação(ões) desligada(s) · ${result.notified ?? 0} aviso(s) por e-mail.`
+          : `Verificação concluída: ${result.downgraded} conta(s) voltaram para sem plano · ${result.skippedAdmin} admin(s) preservado(s) · ${result.skippedManual} liberação(ões) manual(is) preservada(s).`,
       )
       void queryClient.invalidateQueries({ queryKey: ['users', 'all'] })
       void queryClient.invalidateQueries({ queryKey: ['plan', 'access'] })
@@ -1029,8 +1096,9 @@ export function Admin() {
 
       <div className="flex items-center gap-2 rounded-lg border border-accent-200 bg-accent-50 px-3 py-2 text-xs text-accent-800">
         <ShieldCheck size={15} /> Área restrita a administradores. Admin tem todos os recursos liberados, incluindo
-        exportação, e não paga plano. Contas Gift (Pro) (cortesia) são concedidas individualmente na aba Usuários. O acesso
-        do comprador é liberado quando o pedido fica como “Liberado”.
+        exportação, e não paga plano. Contas Gift (Criador, Pro ou Agência, com validade em dias) são concedidas
+        individualmente na aba Usuários; ao vencer, o acesso é bloqueado e as automações são desligadas (reativação
+        manual após renovar). O acesso do comprador é liberado quando o pedido fica como “Liberado”.
       </div>
 
       {tab === 'orders' || tab === 'users' ? (
@@ -1154,8 +1222,13 @@ export function Admin() {
                     <div className="flex flex-wrap items-center gap-1.5">
                       <p className="truncate text-sm font-medium">{user.name}</p>
                       {(user.type ?? user.role) === 'admin' ? <Badge tone="accent">Admin</Badge> : null}
-                      {user.manualAccess === true && (user.type ?? user.role) !== 'admin' ? (
-                        <Badge tone="accent">Gift</Badge>
+                      {user.manualAccess === true || user.isGift === true ? (
+                        <Badge tone={user.giftExpired ? 'warning' : 'accent'}>
+                          {user.giftExpired ? 'Gift vencido' : 'Gift'}
+                        </Badge>
+                      ) : null}
+                      {user.manualAccess !== true && user.isGift !== true && user.accessExpiredAt ? (
+                        <Badge tone="warning">Plano vencido</Badge>
                       ) : null}
                       <Badge
                         tone={
@@ -1172,6 +1245,9 @@ export function Admin() {
                     </div>
                     <p className="truncate text-xs text-ink-500">
                       {user.email} · desde {formatDate(user.createdAt)}
+                      {user.accessExpiresAt
+                        ? ` · ${user.giftExpired ? 'Gift venceu em' : 'Gift válido até'} ${formatDate(user.accessExpiresAt)}`
+                        : ''}
                     </p>
                   </div>
                   <Select
@@ -1198,21 +1274,21 @@ export function Admin() {
                     value={userPlanSelectValue(user)}
                     onChange={(event) => {
                       const value = event.target.value
-                      if (value === 'gift') {
-                        setPlan.mutate({ id: user.id, plan: 'pro', gift: true })
+                      if (value.startsWith('gift:')) {
+                        setPlan.mutate({ id: user.id, plan: value.slice('gift:'.length), gift: true })
                       } else {
                         setPlan.mutate({ id: user.id, plan: value, gift: false })
                       }
                     }}
-                    className="h-9 w-36"
+                    className="h-9 w-44"
                     aria-label={`Plano de ${user.name}`}
-                    title="Alterar plano do usuário (Gift (Pro) é uma cortesia que equivale ao Pro, sem acesso administrativo)"
+                    title="Alterar plano do usuário (Gift é uma cortesia que espelha o plano escolhido; edite o usuário para ajustar os dias de validade)"
                   >
                     {planOptions.map((plan) => (
                       <option
                         key={plan.code}
                         value={plan.code}
-                        disabled={plan.code === 'gift' && user.id === me?.id}
+                        disabled={plan.code.startsWith('gift:') && user.id === me?.id}
                       >
                         {plan.name}
                       </option>
@@ -1774,8 +1850,9 @@ export function Admin() {
                 <p className="text-xs text-ink-500">
                   Até 3 planos comerciais ativos e todos pagos (Criador, Pro e Agência). Cada plano define preço, cota
                   mensal de execuções, limite de contas e recursos. Admin não paga e tem todos os recursos liberados
-                  (incluindo exportação). Planos Gift (Pro) (cortesia) são concedidos individualmente na aba Usuários e não
-                  são um 4º plano nem aparecem na vitrine.
+                  (incluindo exportação). Planos Gift (Criador, Pro ou Agência, com validade em dias) são concedidos
+                  individualmente na aba Usuários, não são um 4º plano nem aparecem na vitrine; ao vencer, bloqueiam o
+                  acesso e desligam as automações.
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
@@ -1784,7 +1861,7 @@ export function Admin() {
                   size="sm"
                   onClick={() => expireSubscriptions.mutate()}
                   disabled={expireSubscriptions.isPending}
-                  title="Rebaixa para sem plano quem está com assinatura vencida"
+                  title="Verifica vencimentos de Gift e assinaturas: bloqueia o acesso, desliga automações e envia os avisos por e-mail"
                 >
                   <RefreshCw size={15} /> Verificar assinaturas
                 </Button>
@@ -2271,8 +2348,8 @@ export function Admin() {
                 htmlFor="user-plan"
                 hint={
                   userForm.plan === 'gift'
-                    ? 'Gift (Pro): equivale ao Pro (15.000 execuções, 3 contas e todos os recursos do Pro), sem acesso administrativo. Só o admin concede e não aparece na vitrine.'
-                    : 'Planos comuns exigem assinatura/liberação. Escolha Gift (Pro) para conceder uma cortesia que não expira.'
+                    ? 'Gift (cortesia): espelha um dos 3 planos pagos, sem acesso administrativo e fora da vitrine. Expira após os dias definidos e desliga as automações (o usuário reativa manualmente depois).'
+                    : 'Planos comuns exigem assinatura/liberação. Escolha Gift (cortesia) para conceder um plano pago temporariamente.'
                 }
               >
                 <Select
@@ -2287,7 +2364,11 @@ export function Admin() {
                     })
                   }}
                 >
-                  {planOptions.map((plan) => (
+                  {[
+                    { code: 'free', name: 'Sem plano (sem acesso)' },
+                    ...paidPlanOptions,
+                    { code: 'gift', name: 'Gift (cortesia)' },
+                  ].map((plan) => (
                     <option
                       key={plan.code}
                       value={plan.code}
@@ -2329,6 +2410,57 @@ export function Admin() {
                 </Select>
               </Field>
             </div>
+
+            {userForm.plan === 'gift' ? (
+              <div className="grid gap-4 rounded-xl border border-accent-200 bg-accent-50/50 p-3 sm:grid-cols-2">
+                <Field
+                  label="Plano espelhado pelo Gift"
+                  htmlFor="user-gift-plan"
+                  hint="O Gift libera os mesmos recursos, cota e limite de contas deste plano pago."
+                >
+                  <Select
+                    id="user-gift-plan"
+                    value={userForm.giftPlan}
+                    onChange={(event) =>
+                      setUserForm({ ...userForm, giftPlan: normalizePlan(event.target.value) })
+                    }
+                  >
+                    {paidPlanOptions
+                      .filter((plan) => isPaidPlan(plan.code))
+                      .map((plan) => (
+                        <option key={plan.code} value={plan.code}>
+                          {plan.name}
+                        </option>
+                      ))}
+                  </Select>
+                </Field>
+                <Field
+                  label="Dias de validade"
+                  htmlFor="user-gift-days"
+                  hint={
+                    userForm.currentExpiresAt
+                      ? `Expira atualmente em ${formatDate(userForm.currentExpiresAt)}. Em branco mantém a data; informe novos dias para recalcular a partir de agora (0 = sem expiração).`
+                      : 'Novo Gift: padrão de 90 dias; 0 = sem expiração. Ao vencer, bloqueia o acesso e desliga as automações.'
+                  }
+                >
+                  <Input
+                    id="user-gift-days"
+                    type="number"
+                    min={0}
+                    max={3650}
+                    step={1}
+                    value={userForm.giftDays}
+                    onChange={(event) => setUserForm({ ...userForm, giftDays: event.target.value })}
+                    placeholder={userForm.id ? 'Manter data atual' : '90'}
+                  />
+                  {userForm.currentExpiresAt ? (
+                    <p className="mt-1 text-xs text-ink-500">
+                      Vencimento atual: <strong>{formatDate(userForm.currentExpiresAt)}</strong>
+                    </p>
+                  ) : null}
+                </Field>
+              </div>
+            ) : null}
 
             {userError ? (
               <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{userError}</p>

@@ -54,9 +54,10 @@ visitantes para `/assinar` (página de vendas). `RequireAdmin` redireciona para 
 - `RequirePlanResource` busca `usePlanAccess()`; somente durante o primeiro carregamento
   (`isLoading`) renderiza os filhos para não piscar. Sem `data` (erro na consulta), mostra
   `LoadError` com retry (fail-closed). Se `canAccessResource(data, resource)` for `false`, mostra
-  `PlanUpgradeGate` com CTA para `/planos`. Quando `data` indica **sem plano ativo** (novo usuário
-  ou assinatura vencida/revogada), o gate mostra a variante **“Escolha um plano para liberar o
-  painel”**; quando é um plano ativo sem aquele recurso específico (ex.: Criador em exportação),
+  `PlanUpgradeGate` com CTA para `/planos`. Quando `data` indica **sem plano ativo** (novo usuário,
+  Gift vencido ou assinatura vencida/revogada), o gate mostra a variante **“Escolha um plano para
+  liberar o painel”** (com o aviso de vencimento e orientação de reativar automações manualmente
+  após pagar); quando é um plano ativo sem aquele recurso específico (ex.: Criador em exportação),
   mostra a variante normal de upgrade. A API revalida em toda chamada.
 - `SessionBootstrap` roda ao montar o app: quando há token, chama `api.users.me()` e atualiza os
   dados do usuário; em `401`/`403` limpa o cache e faz logout (conta bloqueada/expirada/sem
@@ -85,13 +86,22 @@ Sidebar com grupos (desktop fixa; mobile em drawer):
 Outros elementos do shell:
 
 - **Card de cota**: plano atual (`planLabel(access.plan ?? user.plan)`), barra de progresso
-  `monthlyActionsUsed / monthlyQuota` em **execuções** e restante; botão para `/planos`. Sem plano
-  ativo mostra “Sem plano ativo” + “Escolher plano →”.
+  `monthlyActionsUsed / monthlyQuota` em **execuções** e restante; botão para `/planos`. Gift
+  mostra “cortesia” ou a validade (`Gift válido até ...`). Sem plano ativo mostra “Sem plano
+  ativo” + “Escolher plano →”; vencido mostra “Plano vencido” + “Renovar plano →”.
+- **Modal global de plano vencido**: quando `PlanAccess.expired` e a rota não é `/planos`,
+  `AppShell` abre um modal de alerta com “Seu plano venceu”/“Seu Gift venceu”, explica o
+  bloqueio total e o desligamento das automações e oferece **Renovar plano** → `/planos` (ou
+  “Agora não”, dispensando-o até a chave de vencimento mudar). Também aparece em `/planos`
+  quando o usuário chega redirecionado pela raiz (`location.state.planExpired`, caso de quem
+  abre/recarrega `/` já vencido).
 - **Banner de cota**: quando `quotaState` é `warning` (≥70%), `critical` (≥90%) ou `exceeded`
   (≥100%), exibe uma faixa acima do conteúdo com o percentual/restante e CTA “Ver planos”; em
   100% avisa que novas respostas estão pausadas até o próximo ciclo.
 - **Botão “Nova automação”**: com plano ativo leva a `/automacoes?nova=1`; sem plano vira
   **“Escolher plano”** e leva a `/planos`.
+- **Selo do topo**: mostra o plano atual/Gift e, quando vencido, “Plano vencido” ou
+  “Gift vencido”.
 - **Tema**: `useTheme()` alterna claro/escuro (chave `dmgo.theme`).
 - **Menu do usuário**: nome, e-mail, link para Configurações, Privacidade e Sair.
 - **Rodapé**: slogan “Comentou, chegou na DM.” e selo de privacidade compacto.

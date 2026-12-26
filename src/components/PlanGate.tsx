@@ -29,13 +29,15 @@ export function PlanUpgradeGate({
           <h1 className="mt-3 text-lg font-semibold">Escolha um plano para liberar o painel</h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-500">
             {access?.expired
-              ? 'Sua assinatura anterior não está ativa. Regularize ou escolha um novo plano para voltar a usar automações, contas e links.'
+              ? access.isGift
+                ? 'Seu Gift venceu. Renove com um plano pago para voltar a usar automações, contas e links. Após pagar, reative suas automações manualmente.'
+                : 'Sua assinatura está vencida e o acesso foi bloqueado. Renove para voltar a usar automações, contas e links. Após pagar, reative suas automações manualmente.'
               : 'Você ainda não tem uma assinatura ativa. São 3 planos pagos, sem fidelidade: Criador, Pro e Agência.'}
           </p>
           <div className="mt-5 flex flex-col items-center justify-center gap-2 sm:flex-row">
             <Link to="/planos">
               <Button>
-                Ver planos e assinar <ArrowRight size={14} />
+                {access?.expired ? 'Renovar plano' : 'Ver planos e assinar'} <ArrowRight size={14} />
               </Button>
             </Link>
             <Link to="/configuracoes">
