@@ -127,7 +127,9 @@ export function Plans() {
               <Sparkles size={16} className="text-brand-700" />
             </div>
             <p className="mt-3 font-display text-2xl font-semibold text-brand-900">
-              {access?.planName ?? currentPlan?.name ?? planLabel(currentCode)}
+              {access?.expired && access.isGift
+                ? planLabel(access.billingPlan)
+                : (access?.planName ?? currentPlan?.name ?? planLabel(currentCode))}
             </p>
             <p className="mt-1 text-sm text-brand-900/80">
               {currentPlan?.tagline ??
@@ -135,24 +137,44 @@ export function Plans() {
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {access?.isAdmin ? <Badge tone="accent">Admin</Badge> : null}
-              {access?.isGift ? <Badge tone="accent">Gift (cortesia)</Badge> : null}
-              {access?.expired ? <Badge tone="warning">Assinatura vencida</Badge> : null}
+              {access?.isGift ? (
+                <Badge tone={access.expired ? 'warning' : 'accent'}>
+                  {access.expired ? 'Gift vencido' : 'Gift (cortesia)'}
+                </Badge>
+              ) : null}
+              {access?.expired && !access.isGift ? (
+                <Badge tone="warning">Assinatura vencida</Badge>
+              ) : null}
               {activePlan ? (
-                <Badge tone="success">{access?.isAdmin ? 'Acesso administrativo' : access?.isGift ? 'Plano Gift ativo' : 'Assinatura ativa'}</Badge>
+                <Badge tone="success">
+                  {access?.isAdmin
+                    ? 'Acesso administrativo'
+                    : access?.isGift
+                      ? 'Plano Gift ativo'
+                      : 'Assinatura ativa'}
+                </Badge>
               ) : (
-                <Badge tone="warning">Sem plano ativo</Badge>
+                <Badge tone="warning">{access?.expired ? 'Acesso bloqueado' : 'Sem plano ativo'}</Badge>
               )}
             </div>
             <p className="mt-4 text-sm font-medium text-brand-900">
               {access?.isAdmin
                 ? 'Acesso administrativo · todos os recursos liberados, sem cobrança'
                 : access?.isGift
-                  ? 'Plano Gift (cortesia) · não expira por assinatura'
+                  ? access.expired
+                    ? `Gift ${planLabel(access.billingPlan)} vencido${
+                        access.expiresAt ? ` em ${formatDate(access.expiresAt)}` : ''
+                      } — escolha um plano para renovar`
+                    : `Plano Gift (${planLabel(access.billingPlan)}) · cortesia${
+                        access.expiresAt ? ` válida até ${formatDate(access.expiresAt)}` : ''
+                      }`
                   : currentPlan && currentPlan.priceMonthly > 0
                     ? `${formatCurrency(currentPlan.priceMonthly)} por mês`
                     : activePlan
                       ? 'Plano concedido pelo administrador'
-                      : 'Nenhuma assinatura ativa'}
+                      : access?.expired
+                        ? 'Assinatura vencida — renove para desbloquear o acesso'
+                        : 'Nenhuma assinatura ativa'}
             </p>
 
             {quota ? (
@@ -181,9 +203,14 @@ export function Plans() {
               </p>
             ) : null}
 
-            {access?.currentPeriodEnd ? (
+            {access?.expiresAt || access?.currentPeriodEnd ? (
               <p className="mt-2 text-[11px] text-brand-900/70">
-                Assinatura válida até {formatDate(access.currentPeriodEnd)}.
+                {access?.expired
+                  ? 'Acesso venceu em'
+                  : access?.isGift
+                    ? 'Gift válido até'
+                    : 'Assinatura válida até'}{' '}
+                {formatDate(access?.expiresAt ?? access?.currentPeriodEnd)}.
               </p>
             ) : null}
 

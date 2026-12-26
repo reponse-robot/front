@@ -47,7 +47,8 @@ Arquivo: `src/pages/Admin.tsx`.
     URL/configuração do webhook, mapeamento produto/oferta → plano pago e eventos (detalhes
     abaixo).
 - Aviso no topo: admin tem todos os recursos, **incluindo exportação**, e não paga plano; contas
-  **Gift (cortesia)** são concedidas individualmente na aba Usuários.
+  **Gift (cortesia)** são concedidas individualmente na aba Usuários, espelhando Criador, Pro ou
+  Agência por um número de dias (ao vencer, bloqueiam o acesso e desligam as automações).
 
 ### Planos
 
@@ -64,29 +65,36 @@ Regras de UI:
 
 - Excluir com usuários: a API arquiva (`active:false`) e o front avisa.
 - `free` não existe no catálogo comercial (é só o sentinela interno de “sem plano”).
-- **Verificar assinaturas**: executa `POST /plan/expire` e mostra quantas contas voltaram para
-  sem plano; admins e liberações manuais são preservados.
+- **Verificar assinaturas**: executa `POST /plan/expire` e mostra assinaturas vencidas, Gifts
+  vencidos, automações desligadas e avisos por e-mail entregues; admins e Gifts ativos são
+  preservados.
 - Trocar preço/cota/recursos de um plano vale imediatamente para os usuários daquele plano no
   próximo consumo; `plan/access` expõe `monthlyUsagePercent` e `quotaState` (alertas 70/90/100).
 
 ### Usuários
 
 - “Novo usuário”: nome, e-mail, **tipo** (`Usuário comum`/`Administrador`) e plano
-  (Criador/Pro/Agência cadastrados, inativos + **Sem plano (sem acesso)** + **Gift (Pro)**,
-  marcado por padrão). **Não há campo de senha na criação**: a conta nasce pendente
-  (`status=inactive`, `emailVerified=false`), recebe e-mail de validação com link/código
-  (`/validate?token=...`); ao validar o e-mail, a conta é ativada e uma **nova senha forte é
-  gerada e enviada por e-mail**. O status inicial fica travado em “P · Pendente (aguardando
-  e-mail)”. Na edição de usuário existente continuam disponíveis senha opcional, “Gerar senha
-  forte” e “Enviar credenciais por e-mail”.
-- **Gift (Pro)** é um pseudo-plano exclusivo do admin (`plan: 'pro'` + `gift: true` →
-  `manualAccess=true`, `type='user'`): equivale ao Pro (15.000 execuções, 3 contas, analytics,
-  exportação e broadcasts), sem acesso administrativo, não expira e não aparece na vitrine nem em
-  `GET /catalog/plans`. Só pode ser concedido/removido por um administrador.
+  (Criador/Pro/Agência cadastrados, inativos + **Sem plano (sem acesso)** + **Gift
+  (Criador/Pro/Agência)**, marcado por padrão). **Não há campo de senha na criação**: a conta
+  nasce pendente (`status=inactive`, `emailVerified=false`), recebe e-mail de validação com
+  link/código (`/validate?token=...`); ao validar o e-mail, a conta é ativada e uma **nova senha
+  forte é gerada e enviada por e-mail**. O status inicial fica travado em “P · Pendente
+  (aguardando e-mail)”. Na edição de usuário existente continuam disponíveis senha opcional,
+  “Gerar senha forte” e “Enviar credenciais por e-mail”.
+- **Gift (cortesia)** é um pseudo-plano exclusivo do admin: escolhe-se o **plano espelhado**
+  (`giftPlan`: Criador, Pro ou Agência) e os **dias de validade** (`giftDays`, padrão 90; `0`
+  = sem expiração; vazio
+  na edição mantém a data atual). A API grava o plano pago em `tb_users.plan`, `manualAccess=true`,
+  `accessExpiresAt = agora + dias` e `type='user'`: o Gift espelha recursos, cota e contas do
+  plano escolhido, sem acesso administrativo, fora da vitrine e de `GET /catalog/plans`. Só pode
+  ser concedido/removido por um administrador. Ao vencer, todos os recursos são bloqueados e as
+  automações são desligadas; depois que o usuário paga, o plano é reativado, mas as automações
+  precisam ser religadas manualmente.
 - Editar: nome, e-mail, senha opcional (vazia mantém a atual), tipo, plano (incluindo **Gift
-  (Pro)**), status e opção de enviar credenciais por e-mail (com senha vazia + envio marcado, a
-  API gera uma nova senha forte e envia). A lista mostra selo **Gift** para `manualAccess=true`
-  (não-admin).
+  (cortesia)**, com plano espelhado e dias de validade), status e opção de enviar credenciais
+  por e-mail (com senha vazia + envio marcado, a API gera uma nova senha forte e envia). A lista
+  mostra selos **Gift** (ativo), **Gift vencido** e **Plano vencido** (assinatura/Gift revogado
+  ou encerrado), além da data de validade/vencimento do Gift na linha.
 - Admin não precisa de Gift: já tem acesso total, inclusive exportação, e não consome cota.
 - Ícone de chave: abre **“Alterar senha do usuário”** com botão **Gerar senha forte**, senha
   manual ou envio por e-mail; com o campo vazio e o envio marcado, a API gera a senha forte
@@ -98,8 +106,10 @@ Regras de UI:
   alterar o status no modal de edição.
 - Seletor de **Tipo** (`Usuário`/`Admin`) na linha via `PATCH /users/:id/type`; o admin não pode
   se rebaixar, mas pode promover/rebaixar qualquer outro usuário. O seletor de **Plano** inclui
-  **Gift (Pro)** (padrão ao criar novo usuário), que envia `plan: 'pro' + gift: true` e mantém
-  `type='user'` (Gift nunca tem acesso administrativo).
+  as opções **Gift (Criador/Pro/Agência)**, que enviam o plano pago espelhado + `gift: true` e
+  mantêm `type='user'` (Gift nunca tem acesso administrativo). Trocar o plano de um Gift ou
+  conceder um novo Gift pela linha usa 90 dias por padrão; para ajustar o plano espelhado ou os
+  dias de validade, use o modal de edição do usuário.
 - Admin não paga plano e tem todos os recursos liberados (incluindo exportação; backend faz o
   bypass e o worker não consome cota para admin).
 - Conta bloqueada não loga e o token antigo recebe 403; o `SessionBootstrap` desloga ao receber
@@ -177,7 +187,10 @@ Arquivos:
 - `src/components/PlanGate.tsx`: `RequirePlanResource` e `PlanUpgradeGate`.
 - `src/components/AppShell.tsx`: cadeado (`Lock`) nos itens de menu bloqueados, card de cota
   mensal (`monthlyActionsUsed / monthlyQuota`, em execuções), banner de alerta de cota
-  (`quotaState` warning/critical/exceeded) e selo de plano/“Sem plano”.
+  (`quotaState` warning/critical/exceeded), selos de plano/Gift/“Plano vencido”/“Gift vencido”
+  e **modal global de plano vencido** (`PlanAccess.expired`) com botão **Renovar plano** →
+  `/planos` (fora da própria `/planos`, ou nela quando o redirecionamento da raiz traz
+  `state.planExpired`).
 - `src/App.tsx`: rotas envolvidas por `RequirePlanResource` (`automations` em `/automacoes` e
   `/atividade`, `socialAccounts`, `shortLinks`, `store`, `exportData`); `/` usa `HomePage`, que
   redireciona usuário autenticado sem plano ativo para `/planos`.
@@ -189,9 +202,10 @@ Enquanto o acesso carrega pela primeira vez, a rota não bloqueia (evita piscar)
 de `/plan/access` falhar, `RequirePlanResource` **não abre a página**: mostra `LoadError` com
 “Tentar novamente” (fail-closed). A API sempre revalida o recurso. Sem plano ativo (novo usuário
 ou assinatura vencida/revogada), `access.plan` é `free`, `resources` são todos `false`, a cota é 0
-e as contas 0; o `PlanUpgradeGate` mostra “Escolha um plano para liberar o painel” com CTA para
-`/planos`. Para plano ativo sem um recurso específico (ex.: Criador em `exportData`/`analytics`),
-o gate mostra a tela de upgrade normal.
+e as contas 0; o `PlanUpgradeGate` mostra “Escolha um plano para liberar o painel” (ou, quando
+`access.expired`, o aviso de Gift/assinatura vencida com CTA **Renovar plano** para `/planos` e
+a orientação de reativar as automações manualmente após pagar). Para plano ativo sem um recurso
+específico (ex.: Criador em `exportData`/`analytics`), o gate mostra a tela de upgrade normal.
 
 `canAccessResource(access, resource)` em `src/lib/catalog.ts` é fail-closed:
 `access?.resources[resource] === true`. Sem acesso carregado ou sem o recurso, retorna `false`.
@@ -218,7 +232,7 @@ antes de decidir analytics/upsell.
 - `api.plan.access()`, `api.plan.resources()`, `api.plan.expire()`
 - `api.catalog.listPlans/createPlan/updatePlan/removePlan`, `api.catalog.products/product`
   e CRUDs de produto
-- `api.users.list/create/update/setStatus/setPassword/setPlan`
+- `api.users.list/create/update/setStatus/setPassword/setPlan` (`create`/`update`/`setPlan` aceitam `gift`, `giftPlan`, `giftDays`; `api.plan.expire` retorna também `giftsExpired`, `automationsDeactivated` e `notified`)
 - `api.users.me/updateMe/updatePassword/updatePreferences/privacy/myData/deleteMe`
 - `api.exports.capabilities/all`
 - `api.cakto.status()`, `api.cakto.processPending(limit?)`, `api.cakto.events(filters)`,
@@ -236,7 +250,7 @@ antes de decidir analytics/upsell.
 `src/types.ts`: `UserType`, `User.type/status/emailVerified/weeklyEmailEnabled`, `PlanResource`
 (`automations`, `socialAccounts`, `shortLinks`, `analytics`, `tiktokBeta`, `store`,
 `exportData`), `PlanResources`, `PlanResourceLabels`, `Plan.resources/monthlyQuota/maxSocialAccounts`,
-`PlanAccess` (`billingPlan`, `isAdmin`, `expired`, cota, contas, `labels`), `AdminUser`,
+`PlanAccess` (`billingPlan`, `isAdmin`, `isGift`, `expired`, `expiresAt`, cota, contas, `labels`), `AdminUser` (`isGift`, `giftExpired`, `accessExpiresAt`, `accessExpiredAt`), `DashboardSummary.plan.expiresAt`,
 `ExportCapabilities.resources/formats`, `PrivacySummary` (`user`, `counts`, `stored`,
 `notStored`), `QueueStats`, `QueueRunResult`, `WeeklySummary`, `OAuthStatus`, `CaktoEvent`/`CaktoEventStatus`,
 `CaktoEventsResponse`, `CaktoMapping`/`CaktoMappingKind`, `CaktoMappingsResponse`,
@@ -262,6 +276,10 @@ antes de decidir analytics/upsell.
 - Usuário `type=admin` não paga, não consome cota e acessa todos os recursos, incluindo exportação.
 - Assinatura vencida: paywall total (cota 0, contas 0, recursos todos bloqueados); `/planos` e
   `/configuracoes` seguem acessíveis para regularizar.
+- Gift ativo (Criador/Pro/Agência): espelha os recursos/cota/contas do plano escolhido, mostra
+  selo/data de validade e, ao vencer, exibe modal global de renovação e bloqueia tudo.
+- Gift vencido: `GET /plan/access` com `expired=true`, `isGift=true` e `expiresAt`; após pagar,
+  o plano reativa, mas as automações continuam desligadas até o usuário religá-las manualmente.
 - Aba **Fila e webhooks** exibe contadores coerentes com `GET /queue/stats` e processa lote.
 - Cakto: status mostra URL pública e aviso quando `CAKTO_WEBHOOK_SECRET` não está configurado
   (sem expor segredos); mapeamento permite criar/editar/ativar/desativar/excluir com select apenas

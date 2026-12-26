@@ -96,7 +96,7 @@ function RequireAuth() {
 function HomePage() {
   const { data: access, isLoading } = usePlanAccess()
   if (isLoading) return <PageLoader />
-  if (access && !hasActivePlan(access)) return <Navigate to="/planos" replace />
+  if (access && !hasActivePlan(access)) return <Navigate to="/planos" replace state={{ planExpired: true }} />
   return <Dashboard />
 }
 

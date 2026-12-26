@@ -162,11 +162,18 @@ export function Dashboard() {
                 <Sparkles size={11} /> Plano {summary?.plan.planName ?? planLabel(summary?.plan.plan ?? user?.plan)}
               </Badge>
               {summary?.plan.isAdmin ? <Badge tone="accent">Admin</Badge> : null}
-              {summary?.plan.isGift ? <Badge tone="accent">Gift (cortesia)</Badge> : null}
-              {summary?.plan.expired ? <Badge tone="warning">Assinatura vencida</Badge> : null}
-              {summary?.plan.currentPeriodEnd ? (
+              {summary?.plan.isGift ? (
+                <Badge tone={summary.plan.expired ? 'warning' : 'accent'}>
+                  {summary.plan.expired ? 'Gift vencido' : 'Gift (cortesia)'}
+                </Badge>
+              ) : null}
+              {summary?.plan.expired && !summary.plan.isGift ? (
+                <Badge tone="warning">Plano vencido</Badge>
+              ) : null}
+              {summary?.plan.expiresAt || summary?.plan.currentPeriodEnd ? (
                 <span className="text-[11px] text-ink-500">
-                  Válido até {formatDateTime(summary.plan.currentPeriodEnd)}
+                  {summary?.plan.expired ? 'Venceu em' : summary?.plan.isGift ? 'Gift válido até' : 'Válido até'}{' '}
+                  {formatDateTime(summary?.plan.expiresAt ?? summary?.plan.currentPeriodEnd)}
                 </span>
               ) : null}
             </div>

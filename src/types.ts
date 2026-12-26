@@ -65,9 +65,12 @@ export interface PlanAccess {
   planName: string | null
   isPaid: boolean
   isAdmin: boolean
-  /** Plano Gift (cortesia) concedido manualmente pelo admin: não expira. */
+  /** Plano Gift (cortesia) concedido pelo admin (com validade em `expiresAt`). */
   isGift: boolean
+  /** Plano pago vencido/ausente ou Gift expirado: sem acesso até renovar. */
   expired: boolean
+  /** Vencimento do Gift ou da assinatura (ISO), quando houver. */
+  expiresAt: string | null
   resources: PlanResources
   canExport: boolean
   source: 'default' | 'admin' | 'webhook' | 'unknown'
@@ -170,6 +173,12 @@ export interface Order {
 export interface AdminUser extends User {
   status: UserStatus
   emailVerified?: boolean
+  /** Gift ativo/concedido pelo admin. */
+  isGift?: boolean
+  /** Gift com data de validade já vencida. */
+  giftExpired?: boolean
+  accessExpiresAt?: string | null
+  accessExpiredAt?: string | null
   createdAt: string
   updatedAt?: string
 }
@@ -469,6 +478,7 @@ export interface DashboardSummary {
     isAdmin: boolean
     isGift: boolean
     expired: boolean
+    expiresAt?: string | null
     source: string
     subscriptionStatus: string | null
     currentPeriodEnd: string | null
